@@ -21,6 +21,10 @@
     <p class="sub">Gertak, tuduh, dan jangan sampai pelurunya kena.</p>
     <label for="name">Nama kamu</label>
     <input id="name" maxlength="14" autocomplete="nickname" placeholder="Nama panggilan">
+    <div id="modes" role="radiogroup" aria-label="Mode game">
+      <label class="mode"><input type="radio" name="mode" value="standar" checked><b>Standar</b><small>Gertak murni. Tanpa skill.</small></label>
+      <label class="mode ilegal"><input type="radio" name="mode" value="ilegal"><b>Ilegal</b><small>Ada skill rahasia. Curang itu sah.</small></label>
+    </div>
     <button id="create" class="primary">Buat room</button>
     <div class="or">atau</div>
     <label for="code">Kode room</label>
@@ -37,8 +41,10 @@
     <p class="sub">Kode room (bagikan ke temanmu)</p>
     <button id="roomcode" title="Salin kode"></button>
     <ul id="people"></ul>
+    <p id="skillnote"></p>
     <fieldset id="settings">
       <legend>Pengaturan host</legend>
+      <label>Mode game <select data-s="gameMode"><option value="standar">Standar</option><option value="ilegal">Ilegal (ada skill)</option></select></label>
       <label>Maks. pemain <input type="number" data-s="maxPlayers" min="2" max="10"></label>
       <label>Kartu per orang <input type="number" data-s="handSize" min="2" max="7"></label>
       <label>Maks. lempar <input type="number" data-s="maxPlay" min="1" max="4"></label>
@@ -100,6 +106,12 @@
   <div id="stBar"><div id="stText"></div><div id="stHint">Klik untuk lanjut</div></div>
   <div id="stWait" hidden>Menunggu pemain lain…</div>
 </div>
+
+<div id="skills" hidden></div>
+<div id="skillmodal" hidden></div>
+<div id="skillfx"></div>
+<div id="skillresult" hidden></div>
+<div id="toast" hidden></div>
 
 <div id="overlay" hidden><div id="modal"></div></div>
 

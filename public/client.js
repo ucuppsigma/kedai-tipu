@@ -33,7 +33,7 @@ function entered(res) {
   $('#error').textContent = '';
   store.set('kedai', JSON.stringify(res));
 }
-$('#create').onclick = () => socket.emit('create', { name: $('#name').value }, entered);
+$('#create').onclick = () => socket.emit('create', { name: $('#name').value, mode: $('input[name=mode]:checked').value }, entered);
 $('#join').onclick = () => socket.emit('join', { name: $('#name').value, code: $('#code').value }, entered);
 $('#code').onkeydown = (e) => {
   if (e.key === 'Enter') $('#join').click();
@@ -86,6 +86,9 @@ function renderLobby() {
   document.querySelectorAll('.rev').forEach((el) => { el.hidden = s.mode !== 'revolver'; });
   document.querySelectorAll('.fix').forEach((el) => { el.hidden = s.mode !== 'tetap'; });
   $('#settings').disabled = !host;
+  $('#skillnote').innerHTML = s.gameMode === 'ilegal'
+    ? `<b>Mode Ilegal:</b> tiap pemain mulai dengan 2 skill dan dapat 1 skill baru tiap ronde (simpan maks. 3). Skill: ${Object.values(SKILL_META).map((m) => m.name).join(', ')}.`
+    : '';
   $('#start').disabled = !host || state.players.length < 2;
   $('#start').textContent = !host ? 'Menunggu host memulai…' : state.players.length < 2 ? 'Butuh minimal 2 pemain' : 'Mulai game';
 }
@@ -115,7 +118,7 @@ function renderGame() {
   const nameOf = (id) => esc(s.players.find((p) => p.id === id)?.name || '?');
   const pos = seatPositions();
 
-  $('#info').innerHTML = `Room <b>${s.code}</b> · Ronde <b>${s.round}</b>${s.target ? ` · Kartu: <b class="target">${NAMES[s.target]}</b>` : ''}`;
+  $('#info').innerHTML = `${s.settings.gameMode === 'ilegal' ? '<b class="badge">ILEGAL</b> ' : ''}Room <b>${s.code}</b> · Ronde <b>${s.round}</b>${s.target ? ` · Kartu: <b class="target">${NAMES[s.target]}</b>` : ''}`;
 
   $('#seats').classList.toggle('crowd', s.players.length > 6);
   const d = s.deck;
@@ -130,7 +133,7 @@ function renderGame() {
     return `<div class="${cls}" style="left:${x}%;top:${y}%;z-index:${Math.round(y)};--depth:${(0.75 + (y - 35) / 80).toFixed(2)}">
       <div class="sprite">${avatar(p.color, i, !p.alive)}</div>
       <div class="tag">${esc(p.name)}${p.connected ? '' : ' (putus)'}</div>
-      <div class="meta">${p.alive ? `<span class="backs">${'<i></i>'.repeat(p.cards)}</span> 🔫 ${p.shots}×` : 'tersingkir'}</div>
+      <div class="meta">${p.alive ? `<span class="backs">${'<i></i>'.repeat(p.cards)}</span> 🔫 ${p.shots}×${s.settings.gameMode === 'ilegal' ? ` ✦${p.sk}` : ''}` : 'tersingkir'}</div>
     </div>`;
   }).join('');
 
@@ -165,7 +168,7 @@ function renderHand() {
   const dealing = s.phase === 'deal';
   const myTurn = s.phase === 'play' && s.turnId === s.you;
   const mid = (s.hand.length - 1) / 2;
-  const key = s.hand.map((c) => c.id).join();
+  const key = s.hand.map((c) => c.id + c.r).join();
   const hand = $('#hand');
   if (hand.dataset.key !== key) {
     hand.dataset.key = key;
@@ -225,7 +228,7 @@ function renderModal() {
     const r = s.roulette;
     const mine = r.playerId === s.you;
     if (s.phase === 'roulette') {
-      modal.innerHTML = `<h2>Rusian Roulette</h2><p>${mine ? 'Giliranmu menarik pelatuk.' : `${nameOf(r.playerId)} memegang pistol…`}</p>${revolver(s.settings.mode === 'revolver' ? s.settings.chambers : 6)}<p>Peluang kena: <b>${r.odds}%</b></p>${mine ? '<button class="danger" id="dopull">Tarik pelatuk</button>' : ''}`;
+      modal.innerHTML = `<h2>Rusian Roulette</h2><p>${mine ? 'Giliranmu menarik pelatuk.' : `${nameOf(r.playerId)} memegang pistol…`}</p>${revolver(s.settings.mode === 'revolver' ? s.settings.chambers : 6)}<p>Peluang kena: <b>${r.odds}%</b>${r.curse ? ' · 💀 terkutuk' : ''}${r.shield ? ' · 🛡 berjimat' : ''}</p>${mine ? '<button class="danger" id="dopull">Tarik pelatuk</button>' : ''}`;
       if (mine) $('#dopull').onclick = () => socket.emit('pull');
     } else {
       modal.innerHTML = `<h2 class="outcome">…</h2><p>${nameOf(r.playerId)} menarik pelatuk</p>${revolver(s.settings.mode === 'revolver' ? s.settings.chambers : 6)}`;
@@ -235,7 +238,7 @@ function renderModal() {
         gun.classList.add(r.bang ? 'bang' : 'click');
         if (r.bang) overlay.classList.add('hit');
         const h = modal.querySelector('.outcome');
-        h.textContent = r.bang ? 'DOR!' : 'Klik… selamat';
+        h.textContent = r.bang ? 'DOR!' : r.saved ? 'MELESET! Jimat bekerja' : 'Klik… selamat';
         tone(r.bang ? 'bang' : 'click');
       }, 1500);
     }
@@ -334,11 +337,128 @@ socket.on('state', (s) => {
     renderGame();
     renderModal();
   }
+  document.body.classList.toggle('illegal', s.settings.gameMode === 'ilegal');
+  renderSkills();
 });
 // suara dor/klik diputar bersamaan dengan animasi pistol
-socket.on('fx', ({ type }) => { if (type !== 'bang' && type !== 'click') tone(type); });
+socket.on('fx', (e) => {
+  if (e.type === 'skill') return skillEffect(e);
+  if (e.type !== 'bang' && e.type !== 'click') tone(e.type);
+});
 window.addEventListener('resize', () => state && state.phase !== 'lobby' && renderGame());
 setInterval(() => {
   const left = deadline ? Math.ceil((deadline - Date.now()) / 1000) : 0;
   $('#timer').textContent = state?.phase === 'play' && left > 0 ? `⏱ ${left}` : '';
 }, 250);
+
+// ---------- skill (mode ilegal) ----------
+let skillOpen = null;
+let skillTarget = null;
+const isMyTurn = () => state.phase === 'play' && state.turnId === state.you;
+
+function renderSkills() {
+  const box = $('#skills');
+  const me = state?.players.find((p) => p.id === state.you);
+  const on = state && state.settings.gameMode === 'ilegal' && !['lobby', 'intro', 'over'].includes(state.phase) && me?.alive;
+  if (!on) {
+    box.hidden = true;
+    closeSkill();
+    return;
+  }
+  box.hidden = false;
+  const ready = isMyTurn();
+  box.innerHTML = `<div class="label">${state.skills.length ? `Skill${ready ? '' : ' · tunggu giliran'}` : 'Skill habis'}</div>`
+    + state.skills.map((id) => `<button class="skillbtn${ready ? ' ready' : ''}" data-id="${id}" style="--c:${SKILL_META[id].color}" aria-label="${SKILL_META[id].name}">${SKILL_META[id].icon}<span>${SKILL_META[id].name}</span></button>`).join('');
+  if (skillOpen) renderSkillModal();
+}
+
+function closeSkill() {
+  skillOpen = null;
+  skillTarget = null;
+  $('#skillmodal').hidden = true;
+}
+
+function renderSkillModal() {
+  if (!skillOpen || !state.skills.includes(skillOpen)) return closeSkill();
+  const m = SKILL_META[skillOpen];
+  const foes = state.players.map((p, i) => ({ p, i })).filter(({ p }) => p.alive && p.id !== state.you);
+  if (skillTarget && !foes.some(({ p }) => p.id === skillTarget)) skillTarget = null;
+  const turn = isMyTurn();
+  const why = !turn ? 'Skill hanya bisa dipakai saat giliranmu.' : m.target && !skillTarget ? 'Pilih satu lawan dulu.' : '';
+  const box = $('#skillmodal');
+  box.hidden = false;
+  box.innerHTML = `<div class="skillpanel" style="--c:${m.color}">
+    <div class="bigicon">${m.icon}</div>
+    <h2>${m.name}</h2>
+    <p>${m.desc}</p>
+    ${m.target ? `<div class="tgtlabel">Pilih sasaran:</div><div class="tgts">${foes.map(({ p, i }) => `<button class="tgt${skillTarget === p.id ? ' sel' : ''}" data-id="${p.id}">${avatar(p.color, i)}<span>${esc(p.name)}</span><small>${p.cards} kartu</small></button>`).join('')}</div>` : ''}
+    <p class="why">${why}</p>
+    <div class="row">
+      <button id="skuse" class="primary" ${why ? 'disabled' : ''}>Gunakan skill</button>
+      <button id="skcancel">Batal</button>
+    </div>
+  </div>`;
+}
+
+$('#skills').onclick = (e) => {
+  const b = e.target.closest('.skillbtn');
+  if (!b) return;
+  skillOpen = b.dataset.id;
+  skillTarget = null;
+  renderSkillModal();
+};
+$('#skillmodal').onclick = (e) => {
+  if (e.target.id === 'skillmodal' || e.target.id === 'skcancel') return closeSkill();
+  const t = e.target.closest('.tgt');
+  if (t) {
+    skillTarget = t.dataset.id;
+    return renderSkillModal();
+  }
+  if (e.target.id === 'skuse') {
+    socket.emit('skill', { id: skillOpen, target: skillTarget });
+    closeSkill();
+  }
+};
+
+let toastTimer;
+function showToast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, 3500);
+}
+socket.on('toast', showToast);
+
+let resultTimer;
+socket.on('skillresult', ({ skill, text }) => {
+  const m = SKILL_META[skill];
+  const box = $('#skillresult');
+  box.style.setProperty('--c', m.color);
+  box.innerHTML = `<div class="ico">${m.icon}</div><div><b>${m.name}</b><p>${esc(text)}</p></div>`;
+  box.hidden = false;
+  clearTimeout(resultTimer);
+  resultTimer = setTimeout(() => { box.hidden = true; }, 12000);
+});
+$('#skillresult').onclick = () => { $('#skillresult').hidden = true; };
+
+function skillEffect({ skill, from, to }) {
+  const m = SKILL_META[skill];
+  const name = (id) => esc(state?.players.find((p) => p.id === id)?.name || '?');
+  const onMe = to && to === state?.you;
+  const count = skill === 'sleight' ? 22 : 14;
+  const sparks = Array.from({ length: count }, (_, i) => `<i style="--a:${Math.round((360 / count) * i + (i % 2) * 9)}deg;--d:${120 + (i * 53) % 170}px"></i>`).join('');
+  const el = document.createElement('div');
+  el.className = `sfx ${skill}${onMe ? ' onme' : ''}`;
+  el.style.setProperty('--c', m.color);
+  el.innerHTML = `<div class="sfx-ring"></div>${sparks}<div class="sfx-icon">${m.icon}</div>
+    <div class="sfx-title">${m.name}</div>
+    <div class="sfx-sub">${name(from)}${to ? ` → ${name(to)}` : ''}${onMe ? ' · kamu jadi sasaran!' : ''}</div>`;
+  $('#skillfx').appendChild(el);
+  tone(`s_${skill}`);
+  if (skill === 'curse') {
+    document.body.classList.add('shake');
+    setTimeout(() => document.body.classList.remove('shake'), 700);
+  }
+  setTimeout(() => el.remove(), 2800);
+}

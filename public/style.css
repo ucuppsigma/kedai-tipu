@@ -174,3 +174,77 @@ header button { padding: 3px 10px; }
 #stDots i { width: 34px; height: 3px; background: #fff3; border-radius: 2px; }
 #stDots i.on { background: #ffcf73; }
 #stWait { position: absolute; inset: 0; background: #000; display: flex; align-items: center; justify-content: center; font-size: 22px; color: #ffcf73; }
+
+/* mode game */
+#modes { display: flex; gap: 8px; }
+.mode { flex: 1; display: flex; flex-direction: column; gap: 3px; padding: 10px; border: 2px solid #5a4126; border-radius: 10px; cursor: pointer; font-size: 14px; position: relative; }
+.mode input { position: absolute; opacity: 0; }
+.mode small { opacity: .75; font-size: 12px; }
+.mode:has(input:checked) { border-color: #ffcf73; background: #3a2214; }
+.mode.ilegal:has(input:checked) { border-color: #ff5a4a; background: #3d1410; }
+.mode:has(input:focus-visible) { outline: 3px solid #fff; }
+#skillnote { font-size: 13px; text-align: center; opacity: .9; }
+#skillnote:empty { display: none; }
+.badge { background: #b3150a; color: #fff; padding: 1px 7px; border-radius: 6px; letter-spacing: .1em; font-size: 12px; }
+body.illegal .lamp { border-bottom-color: #ff4a3a; box-shadow: 0 30px 90px 40px #ff2a1a33; }
+body.illegal .wall { background: repeating-linear-gradient(90deg, #35130f 0 58px, #28100c 58px 60px); }
+
+/* panel skill */
+#skills { position: absolute; right: 12px; bottom: 14px; z-index: 120; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+#skills .label { font-size: 11px; letter-spacing: .15em; opacity: .8; text-transform: uppercase; text-shadow: 0 1px 3px #000; }
+.skillbtn { display: flex; align-items: center; gap: 8px; width: 176px; padding: 6px 10px; border: 2px solid var(--c); background: linear-gradient(90deg, color-mix(in srgb, var(--c) 30%, #150b06), #150b06); border-radius: 10px; text-align: left; font-size: 14px; box-shadow: 0 0 10px color-mix(in srgb, var(--c) 40%, transparent); }
+.skillbtn svg { width: 30px; height: 30px; flex: none; color: var(--c); }
+.skillbtn.ready { animation: readyglow 1.6s infinite; }
+@keyframes readyglow { 50% { box-shadow: 0 0 22px var(--c); } }
+@media (max-width: 900px) {
+  .skillbtn { width: 46px; height: 46px; padding: 0; justify-content: center; }
+  .skillbtn span { display: none; }
+  #skills .label { display: none; }
+  #skills { bottom: 190px; right: 6px; }
+}
+#skillmodal { position: fixed; inset: 0; z-index: 350; background: #000b; display: flex; padding: 12px; overflow: auto; }
+.skillpanel { margin: auto; width: min(420px, 100%); background: #1d100a; border: 3px solid var(--c); border-radius: 16px; padding: 20px; text-align: center; display: flex; flex-direction: column; gap: 10px; align-items: center; box-shadow: 0 0 40px color-mix(in srgb, var(--c) 45%, transparent); }
+.bigicon svg { width: 84px; color: var(--c); filter: drop-shadow(0 0 12px var(--c)); }
+.skillpanel h2 { color: var(--c); font-size: 26px; letter-spacing: .05em; }
+.skillpanel p { font-size: 15px; line-height: 1.45; }
+.skillpanel .why { color: #ff9d8a; min-height: 1.3em; font-size: 14px; }
+.tgtlabel { font-size: 13px; opacity: .8; }
+.tgts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.tgt { width: 92px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px; font-size: 13px; overflow-wrap: anywhere; }
+.tgt svg { width: 46px; }
+.tgt small { opacity: .7; font-size: 11px; }
+.tgt.sel { border-color: var(--c); background: color-mix(in srgb, var(--c) 30%, #1d100a); box-shadow: 0 0 14px var(--c); }
+#skillresult { position: fixed; top: 84px; left: 50%; transform: translateX(-50%); z-index: 360; width: min(420px, 92vw); display: flex; gap: 12px; align-items: center; background: #1d100af2; border: 2px solid var(--c); border-radius: 12px; padding: 10px 14px; box-shadow: 0 0 24px color-mix(in srgb, var(--c) 50%, transparent); animation: pop .35s both; cursor: pointer; }
+#skillresult .ico svg { width: 44px; color: var(--c); flex: none; }
+#skillresult b { color: var(--c); }
+#skillresult p { font-size: 14px; margin-top: 2px; }
+#toast { position: fixed; top: 84px; left: 50%; transform: translateX(-50%); z-index: 370; background: #7a1b10; padding: 8px 16px; border-radius: 8px; font-size: 14px; max-width: 92vw; text-align: center; }
+
+/* efek skill */
+#skillfx { position: fixed; inset: 0; z-index: 400; pointer-events: none; }
+.sfx { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; overflow: hidden; background: radial-gradient(circle, color-mix(in srgb, var(--c) 45%, transparent), #0009 70%); animation: sfxbg 2.7s both; }
+@keyframes sfxbg { 0% { opacity: 0; } 10%, 75% { opacity: 1; } 100% { opacity: 0; } }
+.sfx-icon { width: min(180px, 36vw); color: var(--c); filter: drop-shadow(0 0 20px var(--c)); animation: sfxicon 2.7s both; }
+@keyframes sfxicon { 0% { transform: scale(0) rotate(-90deg); } 20% { transform: scale(1.2) rotate(8deg); } 30%, 80% { transform: scale(1); } 100% { transform: scale(1.5); opacity: 0; } }
+.sfx-ring { position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; border: 4px solid var(--c); border-radius: 50%; animation: ring 1.4s .15s both ease-out; }
+@keyframes ring { from { transform: translate(-50%, -50%) scale(.2); opacity: 1; } to { transform: translate(-50%, -50%) scale(16); opacity: 0; } }
+.sfx-title { font-size: clamp(28px, 6vw, 56px); letter-spacing: .08em; text-transform: uppercase; font-weight: bold; text-shadow: 0 0 22px var(--c), 0 4px 0 #000; animation: sfxtext 2.7s .1s both; text-align: center; }
+.sfx-sub { font-size: clamp(16px, 3vw, 24px); text-shadow: 0 2px 6px #000; animation: sfxtext 2.7s .1s both; text-align: center; padding: 0 12px; }
+@keyframes sfxtext { 0% { opacity: 0; transform: translateY(30px) scale(.8); } 20%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+.sfx i { position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; border-radius: 50%; background: var(--c); box-shadow: 0 0 14px var(--c); animation: burst 1.6s .2s both ease-out; }
+@keyframes burst { from { transform: rotate(var(--a)) translateX(20px); opacity: 1; } to { transform: rotate(var(--a)) translateX(var(--d)) scale(0); opacity: 0; } }
+.sfx.eye::after { content: ''; position: absolute; left: 0; right: 0; height: 3px; background: var(--c); box-shadow: 0 0 22px 6px var(--c); animation: scan 1.3s .3s both; }
+@keyframes scan { from { top: 0; } to { top: 100%; } }
+.sfx.eye .pupil { transform-box: fill-box; transform-origin: center; animation: look 1s .4s 2 ease-in-out alternate; }
+@keyframes look { from { transform: translateX(-7px); } to { transform: translateX(7px); } }
+.sfx.curse::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 200px 70px #b3150a; animation: sfxbg 2.7s both; }
+.sfx.swap svg { animation: spin 1s .35s ease-in-out both; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.sfx.charm svg { animation: glow .8s .3s 2; }
+@keyframes glow { 50% { filter: drop-shadow(0 0 45px #fff); } }
+.sfx.peek svg { transform-origin: center; animation: squint .5s .5s 2; }
+@keyframes squint { 50% { transform: scaleY(.25); } }
+.sfx.onme::before { content: ''; position: absolute; inset: 8px; border: 4px solid #ff3b30; border-radius: 14px; animation: sfxbg 2.7s both; }
+.sfx.onme .sfx-sub { color: #ff9d8a; font-weight: bold; }
+body.shake { animation: shakebody .7s; }
+@keyframes shakebody { 20% { translate: -9px 4px; } 40% { translate: 9px -4px; } 60% { translate: -6px -3px; } 80% { translate: 5px 3px; } }

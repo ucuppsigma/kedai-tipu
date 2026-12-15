@@ -95,6 +95,47 @@ function tone(kind) {
     if (kind === 'shuffle') for (let i = 0; i < 22; i++) noise(i * 0.075, 0.06, 0.25, 2500, 'bandpass');
     if (kind === 'throw') noise(0, 0.14, 0.35, 1800, 'bandpass');
     if (kind === 'accuse') { beep(0, 220, 0.25, 0.3); beep(0.18, 165, 0.45, 0.3); }
+    if (kind === 's_eye') { beep(0, 700, 0.12, 0.2); beep(0.12, 1100, 0.12, 0.2); beep(0.28, 1500, 0.3, 0.15); }
+    if (kind === 's_sleight') for (let i = 0; i < 8; i++) beep(i * 0.05, 1200 + i * 180, 0.12, 0.1);
+    if (kind === 's_swap') { noise(0, 0.5, 0.4, 900, 'bandpass'); beep(0.1, 330, 0.2, 0.2); beep(0.3, 495, 0.3, 0.2); }
+    if (kind === 's_curse') { beep(0, 60, 1.2, 0.5); beep(0.05, 90, 1, 0.3); noise(0, 1, 0.3, 500); }
+    if (kind === 's_charm') { beep(0, 523, 0.5, 0.2); beep(0.15, 784, 0.6, 0.2); beep(0.3, 1046, 0.7, 0.15); }
+    if (kind === 's_peek') { beep(0, 440, 0.6, 0.15); beep(0.1, 466, 0.6, 0.15); noise(0, 0.4, 0.15, 3000, 'highpass'); }
     if (kind === 'win') [523, 659, 784, 1047].forEach((f, i) => beep(i * 0.15, f, 0.4));
   } catch { /* browser tanpa audio */ }
 }
+
+// ---------- skill mode ilegal ----------
+const SVG = (body) => `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+const SKILL_META = {
+  eye: {
+    name: 'Mata Elang', color: '#f1c40f', target: true,
+    desc: 'Intip satu lawan: berapa kartu "target ronde ini" yang ia pegang, dan berapa Joker-nya. Hasilnya hanya kamu yang tahu.',
+    icon: SVG('<path d="M4 32C14 16 50 16 60 32 50 48 14 48 4 32z"/><circle cx="32" cy="32" r="10"/><circle class="pupil" cx="32" cy="32" r="4" fill="currentColor"/><path d="M32 6v6M14 12l4 5M50 12l-4 5"/>'),
+  },
+  sleight: {
+    name: 'Tangan Dewa', color: '#b86bff', target: false,
+    desc: 'Satu kartu acakmu yang tidak cocok disulap menjadi kartu yang diminta bartender. Cocok kalau tanganmu penuh kartu salah.',
+    icon: SVG('<g transform="rotate(-12 31 30)"><rect x="18" y="12" width="26" height="36" rx="3"/><path d="M25 30l6-8 6 8-6 8z" fill="currentColor" stroke="none"/></g><path d="M52 8v12M46 14h12M12 46v10M7 51h10"/>'),
+  },
+  swap: {
+    name: 'Rampas Takdir', color: '#3fb6ff', target: true,
+    desc: 'Tukar satu kartu acak milikmu dengan satu kartu acak milik lawan pilihanmu. Kamu hanya melihat kartu yang kamu terima.',
+    icon: SVG('<path d="M10 22h38M38 12l10 10-10 10M54 42H16M26 32L16 42l10 10"/>'),
+  },
+  curse: {
+    name: 'Peluru Terkutuk', color: '#ff3b30', target: true,
+    desc: 'Kutuk satu lawan: kalau ia main roulette di ronde ini, peluangnya kena tembak naik 30% dari sisa peluang amannya.',
+    icon: SVG('<path d="M32 8c-12 0-20 8-20 19 0 7 4 11 8 13v8h24v-8c4-2 8-6 8-13C52 16 44 8 32 8z"/><circle cx="23" cy="28" r="4.5" fill="currentColor"/><circle cx="41" cy="28" r="4.5" fill="currentColor"/><path d="M32 33l-3 6h6zM26 48v6M32 48v6M38 48v6"/>'),
+  },
+  charm: {
+    name: 'Jimat Nasib', color: '#4cd97b', target: false,
+    desc: 'Kalau kamu harus main roulette di ronde ini, ada 50% peluang peluru yang mengenaimu meleset. Pasang sebelum kena tuduh.',
+    icon: SVG('<path d="M32 6l22 8v16c0 14-10 24-22 28C20 54 10 44 10 30V14z"/><path d="M32 20v22M21 31h22"/>'),
+  },
+  peek: {
+    name: 'Mata Ketiga', color: '#19d3c5', target: false,
+    desc: 'Intip satu kartu acak dari lemparan terakhir lawan sebelum kamu memutuskan menuduh atau tidak. Hanya kamu yang melihat.',
+    icon: SVG('<path d="M32 6L58 54H6z"/><path d="M16 40C22 33 42 33 48 40 42 47 22 47 16 40z"/><circle cx="32" cy="40" r="4" fill="currentColor"/>'),
+  },
+};

@@ -33,3 +33,13 @@ Hosting statis (misalnya GitHub Pages) tidak bisa, karena game ini butuh server.
 
 ## Ganti gambar kartu
 Timpa file di `public/cards/` (A.jpg, K.jpg, Q.jpg, J.jpg, JOKER.jpg), ukuran ideal 340 x 488.
+
+## Mode Ilegal (ada skill)
+Dipilih saat membuat room (atau diubah host di lobi). Tiap pemain mulai dengan 2 skill acak, dan dapat 1 skill baru tiap ronde (simpan maksimal 3). Skill hanya bisa dipakai saat giliranmu, dan setiap skill sekali pakai.
+- Mata Elang: lihat berapa kartu target dan Joker yang dipegang satu lawan.
+- Tangan Dewa: satu kartu acakmu yang salah berubah jadi kartu yang diminta bartender.
+- Rampas Takdir: tukar satu kartu acakmu dengan satu kartu acak lawan.
+- Peluru Terkutuk: peluang lawan kena roulette ronde ini naik 30% dari sisa peluang amannya.
+- Jimat Nasib: kalau kamu kena roulette ronde ini, 50% peluru meleset.
+- Mata Ketiga: intip satu kartu acak dari lemparan terakhir lawan.
+Angka-angka skill ada di bagian atas `server.js` (CURSE_BONUS, CHARM_SAVE, MAX_SKILLS).
