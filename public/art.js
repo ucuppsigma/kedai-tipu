@@ -88,6 +88,7 @@ function tone(kind) {
       o.start(t + start);
       o.stop(t + start + len);
     };
+    if (kind === 'knock') for (let i = 0; i < 3; i++) { noise(0.35 + i * 0.3, 0.12, 0.9, 260); beep(0.35 + i * 0.3, 90, 0.12, 0.5); }
     if (kind === 'thunder') noise(0, 2.2, 1.3, 220);
     if (kind === 'type') noise(0, 0.02, 0.08, 4000, 'highpass');
     if (kind === 'bang') { noise(0, 1.1, 1, 1400); beep(0, 70, 0.5, 0.6); }

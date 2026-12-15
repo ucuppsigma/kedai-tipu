@@ -265,14 +265,21 @@ const SLIDES = [
   (n, fee) => `Di atas meja terbuka sebuah koper berisi ${rupiah(n * fee)}. Tiap orang menyetor ${rupiah(fee)}. Hanya satu yang boleh membawanya pulang.`,
   () => 'Aturannya sederhana: berbohonglah dengan meyakinkan. Kalau ketahuan… tarik pelatuknya. Selamat bermain.',
 ];
+const SLIDES_ILG = [
+  () => 'Malam itu kamu menerima kartu tanpa nama, dengan satu alamat: pintu belakang Kedai Tipu, turun lewat tangga yang tidak pernah ada di peta.',
+  (n) => `Di ruang bawah tanah, ${n} orang sudah menunggu di bawah satu lampu. Tidak ada aturan tertulis, hanya satu: jangan percaya siapa pun.`,
+  () => 'Di sini semua orang membawa sesuatu yang terlarang: ramuan, jimat, dan kartu ekstra yang bisa membalik nasib atau menghapus peluru.',
+  (n, fee) => `Koper berisi ${rupiah(n * fee)} menunggu satu orang saja. Curang itu sah, asal tidak ketahuan. Selamat bermain.`,
+];
 let story = null;
 
 function startStory() {
   if (story) return;
-  story = { idx: 0, full: '', typing: false, done: false };
+  const ilg = state.settings.gameMode === 'ilegal';
+  story = { idx: 0, full: '', typing: false, done: false, slides: ilg ? SLIDES_ILG : SLIDES, pre: ilg ? 'ilg' : '' };
   $('#story').hidden = false;
   $('#stWait').hidden = true;
-  $('#stDots').innerHTML = SLIDES.map(() => '<i></i>').join('');
+  $('#stDots').innerHTML = story.slides.map(() => '<i></i>').join('');
   showSlide();
 }
 function stopTimers() {
@@ -285,10 +292,10 @@ function showSlide() {
   const img = $('#stImg');
   img.classList.remove('show');
   void img.offsetWidth; // ulang animasi
-  img.style.backgroundImage = `url(story/${story.idx + 1}.jpg)`;
+  img.style.backgroundImage = `url(story/${story.pre}${story.idx + 1}.jpg)`;
   img.classList.add('show');
-  if (story.idx === 0) tone('thunder');
-  story.full = SLIDES[story.idx](state.players.length, state.settings.prize);
+  if (story.idx === 0) tone(story.pre ? 'knock' : 'thunder');
+  story.full = story.slides[story.idx](state.players.length, state.settings.prize);
   story.typing = true;
   let pos = 0;
   $('#stText').textContent = '';
@@ -307,7 +314,7 @@ function finishTyping() {
 function nextSlide() {
   if (!story || story.done) return;
   if (story.typing) return finishTyping();
-  if (++story.idx >= SLIDES.length) return endStory();
+  if (++story.idx >= story.slides.length) return endStory();
   showSlide();
 }
 function endStory() {
