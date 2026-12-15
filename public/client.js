@@ -86,8 +86,9 @@ function renderLobby() {
   document.querySelectorAll('.rev').forEach((el) => { el.hidden = s.mode !== 'revolver'; });
   document.querySelectorAll('.fix').forEach((el) => { el.hidden = s.mode !== 'tetap'; });
   $('#settings').disabled = !host;
+  document.querySelectorAll('.ilg').forEach((el) => { el.hidden = s.gameMode !== 'ilegal'; });
   $('#skillnote').innerHTML = s.gameMode === 'ilegal'
-    ? `<b>Mode Ilegal:</b> tiap pemain mulai dengan 2 skill dan dapat 1 skill baru tiap ronde (simpan maks. 3). Skill: ${Object.values(SKILL_META).map((m) => m.name).join(', ')}.`
+    ? `<b>Mode Ilegal:</b> tiap pemain mulai dengan 2 skill dan dapat 1 skill baru tiap ronde (simpan maks. 3). Skill: ${Object.values(SKILL_META).map((m) => m.name).join(', ')}. Pemain juga bisa dapat kartu ekstra (Balik/Lewati) yang dipakai saat kena roulette.`
     : '';
   $('#start').disabled = !host || state.players.length < 2;
   $('#start').textContent = !host ? 'Menunggu host memulai…' : state.players.length < 2 ? 'Butuh minimal 2 pemain' : 'Mulai game';
@@ -206,7 +207,7 @@ function renderModal() {
     modalKey = '';
     return;
   }
-  const key = `${s.round}:${s.phase}`;
+  const key = `${s.round}:${s.phase}:${s.roulette?.n || 0}`;
   overlay.hidden = false;
   if (modalKey === key) return; // jangan ulang animasi
   modalKey = key;
@@ -228,8 +229,13 @@ function renderModal() {
     const r = s.roulette;
     const mine = r.playerId === s.you;
     if (s.phase === 'roulette') {
-      modal.innerHTML = `<h2>Rusian Roulette</h2><p>${mine ? 'Giliranmu menarik pelatuk.' : `${nameOf(r.playerId)} memegang pistol…`}</p>${revolver(s.settings.mode === 'revolver' ? s.settings.chambers : 6)}<p>Peluang kena: <b>${r.odds}%</b>${r.curse ? ' · 💀 terkutuk' : ''}${r.shield ? ' · 🛡 berjimat' : ''}</p>${mine ? '<button class="danger" id="dopull">Tarik pelatuk</button>' : ''}`;
-      if (mine) $('#dopull').onclick = () => socket.emit('pull');
+      modal.innerHTML = `<h2>Rusian Roulette</h2><p>${mine ? 'Giliranmu menarik pelatuk.' : `${nameOf(r.playerId)} memegang pistol…`}</p>${revolver(s.settings.mode === 'revolver' ? s.settings.chambers : 6)}<p>Peluang kena: <b>${r.odds}%</b>${r.curse ? ' · 💀 terkutuk' : ''}${r.shield ? ' · 🛡 berjimat' : ''}</p>${mine ? `${xcards(r)}<button class="danger" id="dopull">Tarik pelatuk</button>` : ''}`;
+      if (mine) {
+        $('#dopull').onclick = () => socket.emit('pull');
+        modal.querySelectorAll('.xuse').forEach((b) => { b.onclick = () => socket.emit('extra', { id: b.dataset.id }); });
+      }
+    } else if (r.skipped) {
+      modal.innerHTML = `<h2 class="outcome">LOLOS!</h2><p>${nameOf(r.playerId)} memakai Kartu Lewati. Tidak ada tembakan.</p><div class="big skipped"><img src="cards/skip_${r.card.c}.jpg" alt="Kartu Lewati"></div>`;
     } else {
       modal.innerHTML = `<h2 class="outcome">…</h2><p>${nameOf(r.playerId)} menarik pelatuk</p>${revolver(s.settings.mode === 'revolver' ? s.settings.chambers : 6)}`;
       const gun = modal.querySelector('.gun');
@@ -339,10 +345,12 @@ socket.on('state', (s) => {
   }
   document.body.classList.toggle('illegal', s.settings.gameMode === 'ilegal');
   renderSkills();
+  renderExtras();
 });
 // suara dor/klik diputar bersamaan dengan animasi pistol
 socket.on('fx', (e) => {
   if (e.type === 'skill') return skillEffect(e);
+  if (e.type === 'extra') return extraEffect(e);
   if (e.type !== 'bang' && e.type !== 'click') tone(e.type);
 });
 window.addEventListener('resize', () => state && state.phase !== 'lobby' && renderGame());
@@ -460,5 +468,49 @@ function skillEffect({ skill, from, to }) {
     document.body.classList.add('shake');
     setTimeout(() => document.body.classList.remove('shake'), 700);
   }
+  setTimeout(() => el.remove(), 2800);
+}
+
+// ---------- kartu ekstra (mode ilegal) ----------
+let seenExtras = new Set();
+
+function xcards(r) {
+  if (!state.extras.length) return '';
+  const other = esc(state.players.find((p) => p.id === r.otherId)?.name || '?');
+  return `<div class="xlabel">Kartu ekstra-mu. Pakai untuk selamat:</div><div class="xcards">${state.extras.map((c) => `<button class="xuse" data-id="${c.id}"><img src="cards/${EXTRA_META[c.k].img}_${c.c}.jpg" alt="${EXTRA_META[c.k].name}"><span>${c.k === 'reverse' ? `Balik ke ${other}` : 'Lewati'}</span></button>`).join('')}</div>`;
+}
+
+function renderExtras() {
+  const box = $('#extras');
+  const me = state?.players.find((p) => p.id === state.you);
+  const on = state && state.settings.gameMode === 'ilegal' && !['lobby', 'intro', 'over'].includes(state.phase) && me?.alive && state.extras.length;
+  if (!on) {
+    box.hidden = true;
+    if (!state || ['lobby', 'intro'].includes(state.phase)) seenExtras = new Set();
+    return;
+  }
+  const fresh = state.extras.filter((c) => !seenExtras.has(c.id));
+  state.extras.forEach((c) => seenExtras.add(c.id));
+  if (fresh.length) showToast(`Kamu dapat ${fresh.length} kartu ekstra! Dipakai saat kamu harus roulette.`);
+  box.hidden = false;
+  box.innerHTML = `<div class="label">Kartu ekstra · dipakai saat kena roulette</div><div class="xtray">${state.extras.map((c, i) => `<div class="xc${fresh.includes(c) ? ' new' : ''}" style="--r:${(i - (state.extras.length - 1) / 2) * 6}deg" title="${EXTRA_META[c.k].name}: ${EXTRA_META[c.k].desc}"><img src="cards/${EXTRA_META[c.k].img}_${c.c}.jpg" alt="${EXTRA_META[c.k].name}"></div>`).join('')}</div>`;
+}
+$('#extras').onclick = (e) => {
+  const c = e.target.closest('.xc');
+  if (c) showToast(c.title);
+};
+
+function extraEffect({ kind, color, from, to }) {
+  const name = (id) => esc(state?.players.find((p) => p.id === id)?.name || '?');
+  const meta = EXTRA_META[kind];
+  const sparks = Array.from({ length: 28 }, (_, i) => `<i style="--a:${i * 13}deg;--d:${110 + (i * 59) % 200}px;--k:${Object.values(EXTRA_COLORS)[i % 4]}"></i>`).join('');
+  const el = document.createElement('div');
+  el.className = `sfx xfx x-${kind}`;
+  el.style.setProperty('--c', EXTRA_COLORS[color]);
+  el.innerHTML = `<div class="sfx-ring"></div>${sparks}<img class="xcard" src="cards/${meta.img}_${color}.jpg" alt="">
+    <div class="sfx-title">${kind === 'reverse' ? 'Balik!' : 'Lewati!'}</div>
+    <div class="sfx-sub">${kind === 'reverse' ? `${name(from)} melempar pistol ke ${name(to)}` : `${name(from)} lolos dari pelatuk`}</div>`;
+  $('#skillfx').appendChild(el);
+  tone(`x_${kind}`);
   setTimeout(() => el.remove(), 2800);
 }

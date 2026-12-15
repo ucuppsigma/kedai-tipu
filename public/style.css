@@ -248,3 +248,40 @@ body.illegal .wall { background: repeating-linear-gradient(90deg, #35130f 0 58px
 .sfx.onme .sfx-sub { color: #ff9d8a; font-weight: bold; }
 body.shake { animation: shakebody .7s; }
 @keyframes shakebody { 20% { translate: -9px 4px; } 40% { translate: 9px -4px; } 60% { translate: -6px -3px; } 80% { translate: 5px 3px; } }
+
+/* kartu ekstra */
+#extras { position: absolute; left: 12px; bottom: 14px; z-index: 120; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; max-width: 190px; }
+#extras .label { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #ffd91a; text-shadow: 0 1px 3px #000; }
+.xtray { display: flex; gap: 6px; padding-left: 8px; }
+.xc { width: 66px; aspect-ratio: 340 / 488; border-radius: 9px; overflow: hidden; border: 2px solid #ffd91a; box-shadow: 0 0 14px #ffd91a99, 0 6px 12px #000a; transform: rotate(var(--r)); animation: xfloat 2.4s ease-in-out infinite; cursor: help; background: #fff; }
+.xc img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.xc.new { animation: xnew .8s both, xfloat 2.4s .8s ease-in-out infinite; }
+@keyframes xfloat { 50% { translate: 0 -5px; box-shadow: 0 0 22px #ffd91a, 0 10px 14px #000a; } }
+@keyframes xnew { from { scale: 0; rotate: 270deg; } 60% { scale: 1.3; } }
+.xlabel { font-size: 14px; color: #ffd91a; }
+.xcards { display: flex; gap: 12px; justify-content: center; }
+.xuse { padding: 0; border: 3px solid #ffd91a; background: #1d100a; border-radius: 12px; width: 108px; overflow: hidden; box-shadow: 0 0 18px #ffd91a88; animation: xglow 1.4s ease-in-out infinite; }
+.xuse img { width: 100%; display: block; }
+.xuse span { display: block; padding: 4px; font-size: 12px; overflow-wrap: anywhere; }
+.xuse:hover { scale: 1.06; }
+.big.skipped { width: min(130px, 20vh); animation: xslam .6s both; }
+@keyframes xslam { from { scale: 4; opacity: 0; rotate: 20deg; } 60% { rotate: -5deg; } }
+@media (max-width: 900px) {
+  #extras { bottom: 190px; left: 6px; max-width: 120px; }
+  #extras .label { display: none; }
+  .xc { width: 44px; }
+  .xtray { padding-left: 0; }
+}
+
+/* efek kartu ekstra */
+.sfx.xfx { background: radial-gradient(circle, color-mix(in srgb, var(--c) 55%, transparent), #000a 72%); }
+.sfx.xfx i { background: var(--k); box-shadow: 0 0 12px var(--k); width: 11px; height: 11px; border-radius: 2px; }
+.xcard { width: min(170px, 34vw); border-radius: 12px; box-shadow: 0 0 50px var(--c); border: 3px solid #fff; }
+.x-reverse .xcard { animation: xrev 2.7s both; }
+@keyframes xrev { 0% { transform: scale(0) rotate(-720deg); } 30% { transform: scale(1.2) rotate(0); } 55% { transform: scale(1) rotateY(180deg); } 70%, 82% { transform: scale(1) rotateY(360deg); } 100% { transform: scale(1.5); opacity: 0; } }
+.x-skip .xcard { animation: xskip 2.7s both; }
+@keyframes xskip { 0% { transform: scale(5) rotate(25deg); opacity: 0; } 18% { transform: scale(1) rotate(-6deg); opacity: 1; } 22% { translate: 10px 0; } 26% { translate: -10px 0; } 30%, 82% { translate: 0 0; transform: scale(1) rotate(-6deg); } 100% { transform: scale(1.5); opacity: 0; } }
+.x-skip { animation: sfxbg 2.7s both, flashx .5s; }
+@keyframes flashx { 10% { background: #fff; } }
+
+@keyframes xglow { 50% { box-shadow: 0 0 30px #ffd91a; } }

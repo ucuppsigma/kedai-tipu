@@ -16,7 +16,7 @@ const COLORS = ['#c0392b', '#2e86c1', '#229954', '#d4ac0d', '#8e44ad', '#d35400'
 const NAMES = { K: 'King', Q: 'Queen', J: 'Jack', A: 'As' };
 const DEFAULTS = {
   maxPlayers: 10, perRank: 0, prize: 100000000, handSize: 5, maxPlay: 3, jokers: 2, targets: ['K', 'Q', 'J', 'A'],
-  gameMode: 'standar', mode: 'revolver', chambers: 6, bullets: 1, chance: 25, turnTime: 45,
+  gameMode: 'standar', unoOn: 1, unoChance: 20, unoDraws: 2, mode: 'revolver', chambers: 6, bullets: 1, chance: 25, turnTime: 45,
 };
 
 const clamp = (v, lo, hi, d) => (Number.isFinite(+v) ? Math.min(hi, Math.max(lo, Math.round(+v))) : d);
@@ -121,6 +121,7 @@ function view(r, me) {
     log: r.log,
     hand: me.hand,
     skills: me.skills,
+    extras: me.extras,
     players: r.players.map((p) => ({
       id: p.id, name: p.name, color: p.color, alive: p.alive, connected: p.connected,
       cards: p.hand.length, shots: p.shots, sk: p.skills.length,
@@ -177,6 +178,7 @@ function startRound(r, first = false) {
   for (const p of r.players) {
     p.curse = false;
     p.shield = false;
+    p.extras = [];
   }
   // tiap ronde baru: 1 skill acak untuk pemain hidup (maks 3 disimpan)
   if (r.settings.gameMode === 'ilegal' && !first) {
@@ -204,6 +206,18 @@ function deal(r) {
   shuffle(deck);
   const order = { A: 0, K: 1, Q: 2, J: 3, JOKER: 4 };
   for (const p of living) p.hand = deck.splice(0, s.handSize).sort((a, b) => order[a.r] - order[b.r]);
+  // kartu ekstra (mode ilegal): beberapa undian per pemain, tiap undian belum tentu dapat
+  if (s.gameMode === 'ilegal' && s.unoOn) {
+    const colors = ['red', 'yellow', 'green', 'blue'];
+    let x = 0;
+    for (const p of living) {
+      p.extras = [];
+      for (let i = 0; i < s.unoDraws; i++) {
+        if (crypto.randomInt(100) >= s.unoChance) continue;
+        p.extras.push({ id: `${r.round}-x${x++}`, k: crypto.randomInt(2) ? 'reverse' : 'skip', c: colors[crypto.randomInt(4)] });
+      }
+    }
+  }
   r.target = s.targets[crypto.randomInt(s.targets.length)];
   r.phase = 'deal';
   fx(r, 'shuffle');
@@ -258,7 +272,8 @@ function accuse(r, p) {
   r.reveal = { accuserId: p.id, accusedId: accused.id, cards: r.lastPlay.cards, lied, loserId: loser.id };
   log(r, `${p.name} menuduh ${accused.name}: ${lied ? 'BOHONG!' : 'ternyata jujur.'}`);
   fx(r, 'accuse');
-  setTimer(r, 4.5, () => startRoulette(r, loser.id));
+  const other = loser.id === accused.id ? p : accused;
+  setTimer(r, 4.5, () => startRoulette(r, loser.id, other.id));
   sync(r);
 }
 
@@ -270,11 +285,11 @@ function odds(r, p) {
   return Math.round(b);
 }
 
-function startRoulette(r, id) {
+function startRoulette(r, id, otherId = null, n = 1) {
   const p = byId(r, id);
   if (!p || !p.alive) return startRound(r);
   r.phase = 'roulette';
-  r.roulette = { playerId: id, odds: odds(r, p), bang: null, curse: p.curse, shield: p.shield, saved: false };
+  r.roulette = { playerId: id, odds: odds(r, p), bang: null, curse: p.curse, shield: p.shield, saved: false, otherId, n, skipped: false, card: null };
   setTimer(r, p.connected ? 15 : 3, () => pull(r));
   sync(r);
 }
@@ -355,6 +370,30 @@ function useSkill(r, p, d) {
   sync(r);
 }
 
+function useExtra(r, p, d) {
+  if (r.phase !== 'roulette' || r.roulette.playerId !== p.id) return;
+  const card = p.extras.find((c) => c.id === d?.id);
+  if (!card) return;
+  const other = byId(r, r.roulette.otherId);
+  if (card.k === 'reverse') {
+    if (!other || !other.alive) return toast(p, 'Tidak ada lawan untuk dibalikkan.');
+    p.extras = p.extras.filter((c) => c !== card);
+    log(r, `${p.name} memakai Kartu Balik! Roulette berpindah ke ${other.name}.`);
+    fx(r, 'extra', { kind: 'reverse', color: card.c, from: p.id, to: other.id });
+    startRoulette(r, other.id, p.id, r.roulette.n + 1);
+  } else {
+    p.extras = p.extras.filter((c) => c !== card);
+    r.roulette.skipped = true;
+    r.roulette.bang = false;
+    r.roulette.card = { k: card.k, c: card.c };
+    r.phase = 'result';
+    log(r, `${p.name} memakai Kartu Lewati dan lolos dari pelatuk.`);
+    fx(r, 'extra', { kind: 'skip', color: card.c, from: p.id, to: null });
+    setTimer(r, 4.5, () => startRound(r));
+    sync(r);
+  }
+}
+
 function endGame(r) {
   clearTimer(r);
   r.phase = 'over';
@@ -416,7 +455,7 @@ io.on('connection', (socket) => {
     const used = new Set(r.players.map((p) => p.color));
     return {
       id: crypto.randomUUID().slice(0, 8), token: crypto.randomUUID(), name: clean,
-      color: COLORS.find((c) => !used.has(c)), alive: true, connected: true, hand: [], shots: 0, skills: [], curse: false, shield: false,
+      color: COLORS.find((c) => !used.has(c)), alive: true, connected: true, hand: [], shots: 0, skills: [], extras: [], curse: false, shield: false,
     };
   }
 
@@ -470,6 +509,9 @@ io.on('connection', (socket) => {
     s.turnTime = clamp(d.turnTime, 15, 120, s.turnTime);
     if (d.mode === 'revolver' || d.mode === 'tetap') s.mode = d.mode;
     if (d.gameMode === 'standar' || d.gameMode === 'ilegal') s.gameMode = d.gameMode;
+    s.unoOn = clamp(d.unoOn, 0, 1, s.unoOn);
+    s.unoChance = clamp(d.unoChance, 1, 100, s.unoChance);
+    s.unoDraws = clamp(d.unoDraws, 1, 3, s.unoDraws);
     if (Array.isArray(d.targets)) {
       const t = ['K', 'Q', 'J', 'A'].filter((x) => d.targets.includes(x));
       if (t.length) s.targets = t;
@@ -488,12 +530,13 @@ io.on('connection', (socket) => {
   on('shuffle', () => room.shufflerId === me.id && deal(room));
   on('play', (d) => play(room, me, d?.ids));
   on('skill', (d) => useSkill(room, me, d));
+  on('extra', (d) => useExtra(room, me, d));
   on('accuse', () => accuse(room, me));
   on('pull', () => room.phase === 'roulette' && room.roulette.playerId === me.id && pull(room));
   on('again', () => {
     if (!isHost() || room.phase !== 'over') return;
     room.players = room.players.filter((p) => !p.gone);
-    for (const p of room.players) Object.assign(p, { alive: true, hand: [], shots: 0, skills: [], curse: false, shield: false });
+    for (const p of room.players) Object.assign(p, { alive: true, hand: [], shots: 0, skills: [], extras: [], curse: false, shield: false });
     room.phase = 'lobby';
     room.log = [];
     sync(room);

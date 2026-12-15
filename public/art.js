@@ -101,6 +101,8 @@ function tone(kind) {
     if (kind === 's_curse') { beep(0, 60, 1.2, 0.5); beep(0.05, 90, 1, 0.3); noise(0, 1, 0.3, 500); }
     if (kind === 's_charm') { beep(0, 523, 0.5, 0.2); beep(0.15, 784, 0.6, 0.2); beep(0.3, 1046, 0.7, 0.15); }
     if (kind === 's_peek') { beep(0, 440, 0.6, 0.15); beep(0.1, 466, 0.6, 0.15); noise(0, 0.4, 0.15, 3000, 'highpass'); }
+    if (kind === 'x_reverse') { noise(0, 0.6, 0.4, 1200, 'bandpass'); beep(0, 300, 0.15, 0.25); beep(0.15, 600, 0.15, 0.25); beep(0.3, 300, 0.15, 0.25); beep(0.45, 700, 0.3, 0.25); }
+    if (kind === 'x_skip') { beep(0, 110, 0.4, 0.6); noise(0, 0.2, 0.5, 800); beep(0.28, 880, 0.12, 0.2); beep(0.4, 1175, 0.3, 0.2); }
     if (kind === 'win') [523, 659, 784, 1047].forEach((f, i) => beep(i * 0.15, f, 0.4));
   } catch { /* browser tanpa audio */ }
 }
@@ -139,3 +141,10 @@ const SKILL_META = {
     icon: SVG('<path d="M32 6L58 54H6z"/><path d="M16 40C22 33 42 33 48 40 42 47 22 47 16 40z"/><circle cx="32" cy="40" r="4" fill="currentColor"/>'),
   },
 };
+
+// ---------- kartu ekstra (mode ilegal) ----------
+const EXTRA_META = {
+  reverse: { name: 'Kartu Balik', img: 'rev', desc: 'Dipakai saat kamu harus roulette: pistolnya dilempar balik ke lawan dalam tuduhan itu.' },
+  skip: { name: 'Kartu Lewati', img: 'skip', desc: 'Dipakai saat kamu harus roulette: kamu lolos, tidak ada yang menembak ronde ini.' },
+};
+const EXTRA_COLORS = { red: '#e8261b', yellow: '#ffd91a', green: '#2fa530', blue: '#1c6fe8' };

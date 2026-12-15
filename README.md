@@ -43,3 +43,9 @@ Dipilih saat membuat room (atau diubah host di lobi). Tiap pemain mulai dengan 2
 - Jimat Nasib: kalau kamu kena roulette ronde ini, 50% peluru meleset.
 - Mata Ketiga: intip satu kartu acak dari lemparan terakhir lawan.
 Angka-angka skill ada di bagian atas `server.js` (CURSE_BONUS, CHARM_SAVE, MAX_SKILLS).
+
+### Kartu ekstra (Mode Ilegal)
+Tiap ronde, tiap pemain mendapat beberapa "undian" kartu ekstra (Kartu Balik atau Kartu Lewati). Tiap undian belum tentu berhasil, jadi bisa dapat 2 kartu, 1 kartu, atau tidak sama sekali. Kartu ekstra tampil terpisah di kiri bawah dan hanya dipakai saat kamu harus roulette:
+- Kartu Balik: pistol berpindah ke lawan dalam tuduhan itu. Lawan yang menerima boleh membalas dengan kartu miliknya.
+- Kartu Lewati: kamu lolos, tidak ada yang menembak di ronde itu.
+Kartu yang tidak terpakai hangus saat ronde berakhir. Pengaturannya (aktif/mati, peluang tiap undian, jumlah undian per ronde) ada di panel host sebelum game mulai. Gambar kartunya ada di `public/cards/` (rev_*.jpg dan skip_*.jpg).
