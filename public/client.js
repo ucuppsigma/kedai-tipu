@@ -1,0 +1,344 @@
+const socket = io();
+const $ = (s) => document.querySelector(s);
+const NAMES = { K: 'King', Q: 'Queen', J: 'Jack', A: 'As', JOKER: 'Joker' };
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const cardImg = (r) => `<img src="cards/${r}.jpg" alt="${NAMES[r]}" draggable="false">`;
+
+const rupiah = (n) => `Rp${Number(n).toLocaleString('id-ID')}`;
+
+let state = null;
+let selected = new Set();
+let deadline = 0;
+let modalKey = '';
+
+const store = {
+  get: (k) => { try { return sessionStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { sessionStorage.setItem(k, v); } catch { /* abaikan */ } },
+  del: (k) => { try { sessionStorage.removeItem(k); } catch { /* abaikan */ } },
+};
+
+// ---------- hiasan bar ----------
+$('#shelves').innerHTML = [0, 1].map((row) => `<div class="shelf">${Array.from({ length: 26 }, (_, i) => {
+  const hue = [20, 40, 130, 200, 350][(i * 3 + row) % 5];
+  return `<i style="--h:${hue};height:${55 + ((i * 37 + row * 11) % 40)}%"></i>`;
+}).join('')}</div>`).join('');
+$('#keeper').innerHTML = avatar('#3b3b46', 0, false, true);
+
+// ---------- masuk room ----------
+function entered(res) {
+  if (res.error) {
+    $('#error').textContent = res.error;
+    return;
+  }
+  $('#error').textContent = '';
+  store.set('kedai', JSON.stringify(res));
+}
+$('#create').onclick = () => socket.emit('create', { name: $('#name').value }, entered);
+$('#join').onclick = () => socket.emit('join', { name: $('#name').value, code: $('#code').value }, entered);
+$('#code').onkeydown = (e) => {
+  if (e.key === 'Enter') $('#join').click();
+};
+
+socket.on('connect', () => {
+  const saved = store.get('kedai');
+  if (!saved) return;
+  socket.emit('resume', JSON.parse(saved), (res) => {
+    if (res.error) { store.del('kedai'); show('home'); }
+  });
+});
+// server menganggap socket baru, jadi muat ulang agar sesi tersambung lagi
+socket.io.on('reconnect', () => location.reload());
+
+document.querySelectorAll('.leave').forEach((b) => {
+  b.onclick = () => {
+    if (state && !['lobby', 'over'].includes(state.phase) && !confirm('Keluar sekarang berarti tersingkir. Yakin?')) return;
+    socket.emit('leave');
+    store.del('kedai');
+    state = null;
+    modalKey = '';
+    hideStory();
+    $('#overlay').hidden = true;
+    show('home');
+  };
+});
+
+function show(id) {
+  document.querySelectorAll('.screen').forEach((s) => { s.hidden = s.id !== id; });
+}
+
+// ---------- lobby ----------
+$('#roomcode').onclick = () => navigator.clipboard?.writeText(state.code);
+$('#start').onclick = () => socket.emit('start');
+$('#settings').onchange = () => {
+  const d = {};
+  document.querySelectorAll('[data-s]').forEach((el) => { d[el.dataset.s] = el.value; });
+  d.targets = [...document.querySelectorAll('.targets input:checked')].map((x) => x.value);
+  socket.emit('settings', d);
+};
+
+function renderLobby() {
+  const host = state.you === state.hostId;
+  $('#roomcode').textContent = state.code;
+  $('#people').innerHTML = state.players.map((p, i) => `<li>${avatar(p.color, i)}<span>${esc(p.name)}${p.id === state.hostId ? ' (host)' : ''}${p.connected ? '' : ' (putus)'}</span></li>`).join('');
+  const s = state.settings;
+  document.querySelectorAll('[data-s]').forEach((el) => { el.value = s[el.dataset.s]; });
+  document.querySelectorAll('.targets input').forEach((el) => { el.checked = s.targets.includes(el.value); });
+  document.querySelectorAll('.rev').forEach((el) => { el.hidden = s.mode !== 'revolver'; });
+  document.querySelectorAll('.fix').forEach((el) => { el.hidden = s.mode !== 'tetap'; });
+  $('#settings').disabled = !host;
+  $('#start').disabled = !host || state.players.length < 2;
+  $('#start').textContent = !host ? 'Menunggu host memulai…' : state.players.length < 2 ? 'Butuh minimal 2 pemain' : 'Mulai game';
+}
+
+// ---------- game ----------
+function seatPositions() {
+  const meIdx = state.players.findIndex((p) => p.id === state.you);
+  const others = state.players.map((_, k) => state.players[(meIdx + 1 + k) % state.players.length]).slice(0, -1);
+  const pos = new Map();
+  others.forEach((p, k) => {
+    // urutan searah jarum jam: kiri, belakang, kanan
+    const t = others.length === 1 ? 0.5 : k / (others.length - 1);
+    const many = others.length > 5;
+    const spread = others.length <= 2 ? 100 : many ? 250 : 200;
+    const a = ((270 - spread / 2 + spread * t) * Math.PI) / 180;
+    const x = 50 + Math.cos(a) * (window.innerWidth < 700 ? (many ? 41 : 38) : many ? 39 : 33);
+    const y = 54 + Math.sin(a) * (many ? 22 : 17);
+    pos.set(p.id, { x, y });
+  });
+  pos.set(state.you, { x: 50, y: 74 });
+  return pos;
+}
+
+function renderGame() {
+  const s = state;
+  const me = s.players.find((p) => p.id === s.you);
+  const nameOf = (id) => esc(s.players.find((p) => p.id === id)?.name || '?');
+  const pos = seatPositions();
+
+  $('#info').innerHTML = `Room <b>${s.code}</b> · Ronde <b>${s.round}</b>${s.target ? ` · Kartu: <b class="target">${NAMES[s.target]}</b>` : ''}`;
+
+  $('#seats').classList.toggle('crowd', s.players.length > 6);
+  const d = s.deck;
+  $('#deckinfo').innerHTML = d && s.target
+    ? `<div>Isi dek: As ${d.perRank} · King ${d.perRank} · Queen ${d.perRank} · Jack ${d.perRank} · Joker ${d.jokers}</div>
+       <div class="${s.claimed > d.perRank + d.jokers ? 'over' : ''}">Diklaim ${NAMES[s.target]}: <b>${s.claimed}</b> dari maks. ${d.perRank + d.jokers}${s.claimed > d.perRank + d.jokers ? ' · ADA YANG BOHONG!' : ''}</div>`
+    : '';
+  $('#seats').innerHTML = s.players.map((p, i) => {
+    if (p.id === s.you) return '';
+    const { x, y } = pos.get(p.id);
+    const cls = ['seat', p.alive ? '' : 'dead', p.id === s.turnId ? 'turn' : ''].join(' ');
+    return `<div class="${cls}" style="left:${x}%;top:${y}%;z-index:${Math.round(y)};--depth:${(0.75 + (y - 35) / 80).toFixed(2)}">
+      <div class="sprite">${avatar(p.color, i, !p.alive)}</div>
+      <div class="tag">${esc(p.name)}${p.connected ? '' : ' (putus)'}</div>
+      <div class="meta">${p.alive ? `<span class="backs">${'<i></i>'.repeat(p.cards)}</span> 🔫 ${p.shots}×` : 'tersingkir'}</div>
+    </div>`;
+  }).join('');
+
+  $('#pile').innerHTML = Array.from({ length: Math.min(s.pile, 14) }, (_, i) => `<i style="--r:${(i * 47) % 70 - 35}deg;--x:${(i * 23) % 40 - 20}px"></i>`).join('')
+    + (s.lastPlay && s.phase === 'play' ? `<span>${nameOf(s.lastPlay.playerId)}: ${s.lastPlay.count} kartu</span>` : '');
+
+  const speech = {
+    intro: 'Selamat datang di Kedai Tipu…',
+    shuffle: `${nameOf(s.shufflerId)}, silakan kocok kartunya.`,
+    deal: `Ronde ini… <b>${NAMES[s.target]}</b>!`,
+    play: `Mainkan <b>${NAMES[s.target]}</b>. Joker boleh.`,
+    reveal: 'Buka kartunya!',
+    roulette: s.roulette && `${nameOf(s.roulette.playerId)}, ambil pistolnya.`,
+    result: s.roulette?.bang ? 'Waduh…' : 'Masih beruntung.',
+    over: 'Kedai tutup!',
+  };
+  $('#speech').innerHTML = speech[s.phase] || '';
+  $('#log').innerHTML = s.log.map((l) => `<li>${esc(l)}</li>`).join('');
+
+  const myTurn = s.phase === 'play' && s.turnId === s.you;
+  selected = new Set([...selected].filter((id) => s.hand.some((c) => c.id === id)));
+  $('#status').innerHTML = !me.alive ? 'Kamu tersingkir. Tonton sampai selesai.'
+    : myTurn ? (s.mustAccuse ? '<b>Kamu wajib menuduh!</b>' : `<b>Giliranmu.</b> Pilih 1–${s.settings.maxPlay} kartu.`)
+      : s.phase === 'play' ? `Giliran ${nameOf(s.turnId)}` : '&nbsp;';
+  $('#status').innerHTML += ` <small>🔫 sudah ditembak ${me.shots}×</small>`;
+  $('#bottom').classList.toggle('turn', myTurn);
+  renderHand();
+}
+
+function renderHand() {
+  const s = state;
+  const dealing = s.phase === 'deal';
+  const myTurn = s.phase === 'play' && s.turnId === s.you;
+  const mid = (s.hand.length - 1) / 2;
+  const key = s.hand.map((c) => c.id).join();
+  const hand = $('#hand');
+  if (hand.dataset.key !== key) {
+    hand.dataset.key = key;
+    hand.innerHTML = s.hand.map((c, i) => `<button class="card${dealing ? ' dealt' : ''}" data-id="${c.id}" style="--a:${(i - mid) * 4}deg;--y:${Math.abs(i - mid) * 5}px;--d:${i * 0.18}s">${cardImg(c.r)}</button>`).join('');
+  }
+  hand.querySelectorAll('.card').forEach((b) => b.classList.toggle('sel', selected.has(b.dataset.id)));
+  $('#playbtn').disabled = !myTurn || s.mustAccuse || !selected.size;
+  $('#playbtn').textContent = selected.size ? `Lempar ${selected.size} kartu` : 'Lempar';
+  $('#accusebtn').disabled = !myTurn || !s.lastPlay;
+}
+
+$('#hand').onclick = (e) => {
+  const b = e.target.closest('.card');
+  if (!b) return;
+  const id = b.dataset.id;
+  if (selected.has(id)) selected.delete(id);
+  else if (selected.size < state.settings.maxPlay) selected.add(id);
+  renderHand();
+};
+$('#playbtn').onclick = () => {
+  socket.emit('play', { ids: [...selected] });
+  selected.clear();
+};
+$('#accusebtn').onclick = () => socket.emit('accuse');
+
+// ---------- jendela: kocok, buka kartu, roulette, pemenang ----------
+function renderModal() {
+  const s = state;
+  const find = (id) => s.players.find((p) => p.id === id);
+  const nameOf = (id) => esc(find(id)?.name || '?');
+  const overlay = $('#overlay');
+  const modal = $('#modal');
+  if (!['shuffle', 'deal', 'reveal', 'roulette', 'result', 'over'].includes(s.phase)) {
+    overlay.hidden = true;
+    modalKey = '';
+    return;
+  }
+  const key = `${s.round}:${s.phase}`;
+  overlay.hidden = false;
+  if (modalKey === key) return; // jangan ulang animasi
+  modalKey = key;
+  overlay.className = s.phase;
+  const deck = (moving) => `<div class="deck${moving ? ' moving' : ''}">${Array.from({ length: 10 }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</div>`;
+
+  if (s.phase === 'shuffle') {
+    const mine = s.shufflerId === s.you;
+    modal.innerHTML = `<h2>Ronde ${s.round}</h2>${deck(false)}<p>${mine ? 'Giliran kamu mengocok!' : `Menunggu ${nameOf(s.shufflerId)} mengocok…`}</p>${mine ? '<button class="primary" id="doshuffle">Kocok kartu</button>' : ''}`;
+    if (mine) $('#doshuffle').onclick = () => socket.emit('shuffle');
+  } else if (s.phase === 'deal') {
+    modal.innerHTML = `${deck(true)}<p>Kartu yang diminta penjaga bar:</p><div class="big">${cardImg(s.target)}</div><h2>${NAMES[s.target]}</h2>`;
+  } else if (s.phase === 'reveal') {
+    const r = s.reveal;
+    modal.innerHTML = `<h2>${nameOf(r.accuserId)} menuduh ${nameOf(r.accusedId)}!</h2>
+      <div class="flips">${r.cards.map((c, i) => `<div class="flip" style="--d:${0.6 + i * 0.35}s"><div class="${c.r === s.target || c.r === 'JOKER' ? 'ok' : 'bad'}">${cardImg(c.r)}<i></i></div></div>`).join('')}</div>
+      <p class="verdict" style="--d:${0.9 + r.cards.length * 0.35}s">${r.lied ? 'BOHONG!' : 'JUJUR!'} <b>${nameOf(r.loserId)}</b> harus main roulette.</p>`;
+  } else if (s.phase === 'roulette' || s.phase === 'result') {
+    const r = s.roulette;
+    const mine = r.playerId === s.you;
+    if (s.phase === 'roulette') {
+      modal.innerHTML = `<h2>Rusian Roulette</h2><p>${mine ? 'Giliranmu menarik pelatuk.' : `${nameOf(r.playerId)} memegang pistol…`}</p>${revolver(s.settings.mode === 'revolver' ? s.settings.chambers : 6)}<p>Peluang kena: <b>${r.odds}%</b></p>${mine ? '<button class="danger" id="dopull">Tarik pelatuk</button>' : ''}`;
+      if (mine) $('#dopull').onclick = () => socket.emit('pull');
+    } else {
+      modal.innerHTML = `<h2 class="outcome">…</h2><p>${nameOf(r.playerId)} menarik pelatuk</p>${revolver(s.settings.mode === 'revolver' ? s.settings.chambers : 6)}`;
+      const gun = modal.querySelector('.gun');
+      gun.classList.add('firing');
+      setTimeout(() => {
+        gun.classList.add(r.bang ? 'bang' : 'click');
+        if (r.bang) overlay.classList.add('hit');
+        const h = modal.querySelector('.outcome');
+        h.textContent = r.bang ? 'DOR!' : 'Klik… selamat';
+        tone(r.bang ? 'bang' : 'click');
+      }, 1500);
+    }
+  } else {
+    const w = find(s.winnerId);
+    const i = s.players.indexOf(w);
+    modal.innerHTML = `<h2>${w ? `${esc(w.name)} menang!` : 'Game selesai'}</h2>${w ? `<p class="prize">Membawa pulang ${rupiah(s.settings.prize * s.players.length)}</p>` : ''}${w ? `<div class="winner">${avatar(w.color, i)}</div>` : ''}
+      ${s.you === s.hostId ? '<button class="primary" id="again">Main lagi</button>' : '<p>Menunggu host untuk main lagi…</p>'}<button id="quit">Keluar</button>`;
+    if ($('#again')) $('#again').onclick = () => socket.emit('again');
+    $('#quit').onclick = () => $('.leave').click();
+  }
+}
+
+// ---------- cerita pembuka ----------
+const SLIDES = [
+  () => 'Malam itu hujan deras. Sebuah undangan tanpa nama membawamu ke bar di ujung gang — Kedai Tipu.',
+  (n) => `Di dalam, ${n} orang sudah duduk mengelilingi satu meja bundar. Bartender hanya tersenyum, lalu mulai mengocok kartu.`,
+  (n, fee) => `Di atas meja terbuka sebuah koper berisi ${rupiah(n * fee)}. Tiap orang menyetor ${rupiah(fee)}. Hanya satu yang boleh membawanya pulang.`,
+  () => 'Aturannya sederhana: berbohonglah dengan meyakinkan. Kalau ketahuan… tarik pelatuknya. Selamat bermain.',
+];
+let story = null;
+
+function startStory() {
+  if (story) return;
+  story = { idx: 0, full: '', typing: false, done: false };
+  $('#story').hidden = false;
+  $('#stWait').hidden = true;
+  $('#stDots').innerHTML = SLIDES.map(() => '<i></i>').join('');
+  showSlide();
+}
+function stopTimers() {
+  clearInterval(story?.typer);
+  clearTimeout(story?.auto);
+}
+function showSlide() {
+  stopTimers();
+  [...$('#stDots').children].forEach((d, i) => d.classList.toggle('on', i <= story.idx));
+  const img = $('#stImg');
+  img.classList.remove('show');
+  void img.offsetWidth; // ulang animasi
+  img.style.backgroundImage = `url(story/${story.idx + 1}.jpg)`;
+  img.classList.add('show');
+  if (story.idx === 0) tone('thunder');
+  story.full = SLIDES[story.idx](state.players.length, state.settings.prize);
+  story.typing = true;
+  let pos = 0;
+  $('#stText').textContent = '';
+  story.typer = setInterval(() => {
+    $('#stText').textContent = story.full.slice(0, ++pos);
+    if (pos % 3 === 0) tone('type');
+    if (pos >= story.full.length) finishTyping();
+  }, 38);
+}
+function finishTyping() {
+  stopTimers();
+  story.typing = false;
+  $('#stText').textContent = story.full;
+  story.auto = setTimeout(nextSlide, 5500);
+}
+function nextSlide() {
+  if (!story || story.done) return;
+  if (story.typing) return finishTyping();
+  if (++story.idx >= SLIDES.length) return endStory();
+  showSlide();
+}
+function endStory() {
+  if (!story || story.done) return;
+  stopTimers();
+  story.done = true;
+  $('#stWait').hidden = false;
+  socket.emit('skip');
+}
+function hideStory() {
+  stopTimers();
+  story = null;
+  $('#story').hidden = true;
+}
+$('#story').onclick = nextSlide;
+$('#stSkip').onclick = (e) => {
+  e.stopPropagation();
+  endStory();
+};
+
+socket.on('state', (s) => {
+  state = s;
+  if (s.phase === 'intro') startStory();
+  else hideStory();
+  deadline = s.msLeft ? Date.now() + s.msLeft : 0;
+  if (s.phase === 'lobby') {
+    show('lobby');
+    renderLobby();
+    $('#overlay').hidden = true;
+    modalKey = '';
+  } else {
+    show('game');
+    renderGame();
+    renderModal();
+  }
+});
+// suara dor/klik diputar bersamaan dengan animasi pistol
+socket.on('fx', ({ type }) => { if (type !== 'bang' && type !== 'click') tone(type); });
+window.addEventListener('resize', () => state && state.phase !== 'lobby' && renderGame());
+setInterval(() => {
+  const left = deadline ? Math.ceil((deadline - Date.now()) / 1000) : 0;
+  $('#timer').textContent = state?.phase === 'play' && left > 0 ? `⏱ ${left}` : '';
+}, 250);

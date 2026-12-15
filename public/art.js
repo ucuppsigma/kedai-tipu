@@ -1,0 +1,100 @@
+// Gambar karakter, pistol, dan suara. Semua dibuat lewat kode.
+const HATS = [
+  '<path d="M28 34h44l-6-22H34z" fill="#222"/><rect x="18" y="32" width="64" height="6" rx="3" fill="#222"/>',
+  '<path d="M27 36c2-30 44-30 46 0z" fill="#6b4a2b"/><path d="M62 34h24v5H62z" fill="#6b4a2b"/>',
+  '<path d="M30 30q20-24 40 0l4 10q-24-10-48 0z" fill="#2b1b12"/>',
+  '<circle cx="50" cy="20" r="11" fill="#3a2416"/><path d="M28 42c0-28 44-28 44 0q-22-16-44 0z" fill="#3a2416"/>',
+  '<path d="M26 36q24-34 48 0z" fill="#7f8c8d"/><circle cx="50" cy="13" r="5" fill="#ecf0f1"/>',
+  '<path d="M24 34q26-14 52 0l-4 5q-22-8-44 0z" fill="#111"/><rect x="34" y="18" width="32" height="14" rx="6" fill="#111"/>',
+];
+
+function avatar(color, i, dead, apron) {
+  const eyes = dead
+    ? '<path d="M36 46l8 8m0-8l-8 8M56 46l8 8m0-8l-8 8" stroke="#222" stroke-width="3"/>'
+    : '<circle cx="40" cy="50" r="3.4" fill="#222"/><circle cx="60" cy="50" r="3.4" fill="#222"/>';
+  const extra = apron
+    ? '<path d="M34 88h32l4 42H30z" fill="#e8ddc8"/><path d="M38 62q12 9 24 0-4 10-12 6-8 4-12-6z" fill="#3a2416"/>'
+    : '<path d="M42 82l8 12 8-12z" fill="#fff" opacity=".85"/>';
+  return `<svg viewBox="0 0 100 130" aria-hidden="true">
+    <path d="M10 130c0-36 14-52 40-52s40 16 40 52z" fill="${color}" stroke="#1a0f0a" stroke-width="2"/>
+    <rect x="43" y="66" width="14" height="16" fill="#d9a074"/>
+    <ellipse cx="50" cy="50" rx="23" ry="25" fill="#e8b48a" stroke="#1a0f0a" stroke-width="2"/>
+    ${eyes}<path d="${dead ? 'M40 66q10-6 20 0' : 'M41 63q9 6 18 0'}" fill="none" stroke="#5a2d1c" stroke-width="2.5"/>
+    ${apron ? '' : HATS[i % HATS.length]}${extra}</svg>`;
+}
+
+function revolver(chambers) {
+  const holes = Array.from({ length: chambers }, (_, i) => {
+    const a = (i / chambers) * Math.PI * 2;
+    return `<circle cx="${(Math.cos(a) * 24).toFixed(1)}" cy="${(Math.sin(a) * 24).toFixed(1)}" r="${chambers > 6 ? 7 : 8.5}" fill="url(#hole)" stroke="#aab2bb" stroke-width="1.5"/>`;
+  }).join('');
+  return `<svg class="gun" viewBox="0 0 440 280" role="img" aria-label="Revolver">
+  <defs>
+    <linearGradient id="steel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e6ebf0"/><stop offset=".25" stop-color="#8b949e"/>
+      <stop offset=".55" stop-color="#4a515a"/><stop offset=".75" stop-color="#737b85"/><stop offset="1" stop-color="#2b3036"/>
+    </linearGradient>
+    <linearGradient id="wood" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#a0602f"/><stop offset=".5" stop-color="#6e3a18"/><stop offset="1" stop-color="#3d1d0b"/>
+    </linearGradient>
+    <radialGradient id="hole"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#3a4047"/></radialGradient>
+  </defs>
+  <path d="M112 128C92 160 62 196 50 244q-4 18 14 22l52 8q18 2 22-16 8-52 40-92z" fill="url(#wood)" stroke="#1c0d05" stroke-width="3"/>
+  <path d="M106 165q-24 40-35 82M123 172q-22 40-31 84M143 172q-20 38-27 88" stroke="#3a1c0a" stroke-width="2" fill="none" opacity=".6"/>
+  <circle cx="108" cy="206" r="8" fill="url(#steel)"/>
+  <path d="M176 164q-6 56 50 50t44-52" fill="none" stroke="url(#steel)" stroke-width="10"/>
+  <path class="trigger" d="M214 160q-4 26 14 38-28-4-28-38z" fill="#555d66" stroke="#111"/>
+  <path d="M100 82q10-20 40-22h170v28H290v62l-22 22H150l-42-20q-20-24-8-70z" fill="url(#steel)" stroke="#15181b" stroke-width="3"/>
+  <rect x="284" y="62" width="142" height="36" rx="4" fill="url(#steel)" stroke="#15181b" stroke-width="3"/>
+  <rect x="290" y="98" width="100" height="18" rx="8" fill="url(#steel)" stroke="#15181b" stroke-width="2"/>
+  <path d="M290 68h130" stroke="#fff" stroke-width="2" opacity=".5"/>
+  <path d="M406 62l6-13h10v13z" fill="#3a4047"/>
+  <ellipse cx="426" cy="80" rx="4" ry="11" fill="#111"/>
+  <path class="hammer" d="M122 76l-30-28q-4-6 4-10l16-4 8 12 22 20z" fill="url(#steel)" stroke="#15181b" stroke-width="3"/>
+  <g transform="translate(220 112)"><g class="cylinder">
+    <circle r="43" fill="url(#steel)" stroke="#111" stroke-width="3"/>${holes}<circle r="7" fill="#c7ced6"/>
+  </g></g>
+  <g class="flash"><path d="M430 80l40-34-14 30 42-8-34 20 40 24-48-10 12 34z" fill="#ffd54a"/><circle cx="436" cy="80" r="16" fill="#fff6c2"/></g>
+  </svg>`;
+}
+
+let audio;
+function tone(kind) {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    audio.resume();
+    const t = audio.currentTime;
+    const noise = (start, len, vol, freq, type = 'lowpass') => {
+      const buf = audio.createBuffer(1, Math.ceil(audio.sampleRate * len), audio.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
+      const src = audio.createBufferSource();
+      const f = audio.createBiquadFilter();
+      const g = audio.createGain();
+      src.buffer = buf;
+      f.type = type;
+      f.frequency.value = freq;
+      g.gain.value = vol;
+      src.connect(f).connect(g).connect(audio.destination);
+      src.start(t + start);
+    };
+    const beep = (start, freq, len, vol = 0.15) => {
+      const o = audio.createOscillator();
+      const g = audio.createGain();
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(vol, t + start);
+      g.gain.exponentialRampToValueAtTime(0.001, t + start + len);
+      o.connect(g).connect(audio.destination);
+      o.start(t + start);
+      o.stop(t + start + len);
+    };
+    if (kind === 'thunder') noise(0, 2.2, 1.3, 220);
+    if (kind === 'type') noise(0, 0.02, 0.08, 4000, 'highpass');
+    if (kind === 'bang') { noise(0, 1.1, 1, 1400); beep(0, 70, 0.5, 0.6); }
+    if (kind === 'click') { noise(0, 0.04, 0.6, 3000, 'highpass'); noise(0.09, 0.03, 0.4, 2500, 'highpass'); }
+    if (kind === 'shuffle') for (let i = 0; i < 22; i++) noise(i * 0.075, 0.06, 0.25, 2500, 'bandpass');
+    if (kind === 'throw') noise(0, 0.14, 0.35, 1800, 'bandpass');
+    if (kind === 'accuse') { beep(0, 220, 0.25, 0.3); beep(0.18, 165, 0.45, 0.3); }
+    if (kind === 'win') [523, 659, 784, 1047].forEach((f, i) => beep(i * 0.15, f, 0.4));
+  } catch { /* browser tanpa audio */ }
+}
