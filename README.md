@@ -51,3 +51,6 @@ Tiap ronde, tiap pemain mendapat beberapa "undian" kartu ekstra (Kartu Balik ata
 - Kartu Balik: pistol berpindah ke lawan dalam tuduhan itu. Lawan yang menerima boleh membalas dengan kartu miliknya.
 - Kartu Lewati: kamu lolos, tidak ada yang menembak di ronde itu.
 Kartu yang tidak terpakai hangus saat ronde berakhir. Pengaturannya (aktif/mati, peluang tiap undian, jumlah undian per ronde) ada di panel host sebelum game mulai. Gambar kartunya ada di `public/cards/` (rev_*.jpg dan skip_*.jpg).
+
+## Penonton
+Pemain yang sudah tersingkir bisa melihat tangan semua pemain yang masih hidup (juga kartu ekstra di Mode Ilegal), dan melihat kartu apa yang sedang dipilih pemain yang gilirannya sebelum dilempar. Pemain yang masih hidup tidak menerima data ini.

@@ -122,11 +122,23 @@ function view(r, me) {
     hand: me.hand,
     skills: me.skills,
     extras: me.extras,
+    // pemain yang sudah tersingkir boleh mengintip tangan pemain yang masih hidup
+    spy: !me.alive && !['lobby', 'intro', 'over'].includes(r.phase)
+      ? r.players.filter((p) => p.alive).map((p) => ({
+        id: p.id,
+        hand: p.hand.map((c) => ({ id: c.id, r: c.r })),
+        sel: r.phase === 'play' && r.turnId === p.id ? (p.sel || []).filter((id) => p.hand.some((c) => c.id === id)) : [],
+        extras: p.extras.map((c) => ({ k: c.k, c: c.c })),
+      }))
+      : null,
     players: r.players.map((p) => ({
       id: p.id, name: p.name, color: p.color, alive: p.alive, connected: p.connected,
       cards: p.hand.length, shots: p.shots, sk: p.skills.length,
     })),
   };
+}
+function syncDead(r) {
+  for (const p of r.players) if (!p.alive && p.socketId) io.to(p.socketId).emit('state', view(r, p));
 }
 function sync(r) {
   for (const p of r.players) if (p.socketId) io.to(p.socketId).emit('state', view(r, p));
@@ -231,6 +243,7 @@ function deal(r) {
 
 function startTurn(r, id) {
   r.turnId = id;
+  for (const q of r.players) q.sel = [];
   const p = byId(r, id);
   setTimer(r, p.connected ? r.settings.turnTime : 8, () => autoMove(r));
   sync(r);
@@ -251,6 +264,7 @@ function play(r, p, ids) {
   const cards = unique.map((id) => p.hand.find((c) => c.id === id));
   if (cards.some((c) => !c)) return;
   p.hand = p.hand.filter((c) => !unique.includes(c.id));
+  p.sel = [];
   r.lastPlay = { playerId: p.id, cards };
   r.pile += cards.length;
   r.claimed += cards.length;
@@ -531,6 +545,11 @@ io.on('connection', (socket) => {
   on('play', (d) => play(room, me, d?.ids));
   on('skill', (d) => useSkill(room, me, d));
   on('extra', (d) => useExtra(room, me, d));
+  on('select', (d) => {
+    if (room.phase !== 'play' || room.turnId !== me.id || !Array.isArray(d?.ids)) return;
+    me.sel = [...new Set(d.ids)].filter((id) => me.hand.some((c) => c.id === id)).slice(0, room.settings.maxPlay);
+    syncDead(room);
+  });
   on('accuse', () => accuse(room, me));
   on('pull', () => room.phase === 'roulette' && room.roulette.playerId === me.id && pull(room));
   on('again', () => {

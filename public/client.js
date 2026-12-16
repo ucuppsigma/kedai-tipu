@@ -8,6 +8,7 @@ const rupiah = (n) => `Rp${Number(n).toLocaleString('id-ID')}`;
 
 let state = null;
 let selected = new Set();
+let wasMyTurn = false;
 let deadline = 0;
 let modalKey = '';
 
@@ -161,6 +162,8 @@ function renderGame() {
       : s.phase === 'play' ? `Giliran ${nameOf(s.turnId)}` : '&nbsp;';
   $('#status').innerHTML += ` <small>🔫 sudah ditembak ${me.shots}×</small>`;
   $('#bottom').classList.toggle('turn', myTurn);
+  $('#bottom').classList.toggle('spectator', !me.alive);
+  renderSpy();
   renderHand();
 }
 
@@ -168,6 +171,9 @@ function renderHand() {
   const s = state;
   const dealing = s.phase === 'deal';
   const myTurn = s.phase === 'play' && s.turnId === s.you;
+  // saat giliranku mulai, kirim pilihan kartu yang sudah dipilih lebih dulu
+  if (myTurn && !wasMyTurn && selected.size) socket.emit('select', { ids: [...selected] });
+  wasMyTurn = myTurn;
   const mid = (s.hand.length - 1) / 2;
   const key = s.hand.map((c) => c.id + c.r).join();
   const hand = $('#hand');
@@ -188,6 +194,7 @@ $('#hand').onclick = (e) => {
   if (selected.has(id)) selected.delete(id);
   else if (selected.size < state.settings.maxPlay) selected.add(id);
   renderHand();
+  socket.emit('select', { ids: [...selected] });
 };
 $('#playbtn').onclick = () => {
   socket.emit('play', { ids: [...selected] });
@@ -520,4 +527,22 @@ function extraEffect({ kind, color, from, to }) {
   $('#skillfx').appendChild(el);
   tone(`x_${kind}`);
   setTimeout(() => el.remove(), 2800);
+}
+
+// ---------- penonton: pemain yang sudah tersingkir ----------
+function renderSpy() {
+  const box = $('#spy');
+  const s = state;
+  if (!s.spy) {
+    box.hidden = true;
+    return;
+  }
+  box.hidden = false;
+  box.innerHTML = '<div class="spyhead">Kamu tersingkir. Ini tangan pemain yang masih hidup, hanya kamu yang melihat.</div><div class="spygrid">'
+    + s.spy.map((e) => {
+      const p = s.players.find((q) => q.id === e.id);
+      const turn = s.turnId === e.id && s.phase === 'play';
+      return `<div class="spyrow${turn ? ' turn' : ''}"><div class="spyname">${esc(p.name)}${turn ? (e.sel.length ? ` · memilih ${e.sel.length} kartu` : ' · giliran') : ''}</div>
+        <div class="spycards">${e.hand.map((c) => `<img class="${e.sel.includes(c.id) ? 'pick' : ''}" src="cards/${c.r}.jpg" alt="${NAMES[c.r]}">`).join('')}${e.extras.map((c) => `<img class="xtra" src="cards/${EXTRA_META[c.k].img}_${c.c}.jpg" alt="${EXTRA_META[c.k].name}">`).join('')}</div></div>`;
+    }).join('') + '</div>';
 }

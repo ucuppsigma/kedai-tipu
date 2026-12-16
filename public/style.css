@@ -285,3 +285,18 @@ body.shake { animation: shakebody .7s; }
 @keyframes flashx { 10% { background: #fff; } }
 
 @keyframes xglow { 50% { box-shadow: 0 0 30px #ffd91a; } }
+
+/* penonton */
+#spy { width: min(1000px, 100%); background: #000b; border: 1px solid #8a673a; border-radius: 12px; padding: 8px; max-height: 44vh; overflow: auto; }
+.spyhead { font-size: 13px; text-align: center; opacity: .85; margin-bottom: 6px; }
+.spygrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; }
+.spyrow { background: #1d100a; border: 2px solid #3d2a18; border-radius: 8px; padding: 4px 6px 6px; }
+.spyrow.turn { border-color: #ffcf73; box-shadow: 0 0 12px #ffcf7366; }
+.spyname { font-size: 13px; margin-bottom: 4px; overflow-wrap: anywhere; }
+.spycards { display: flex; gap: 4px; padding-top: 14px; }
+.spycards img { width: 38px; aspect-ratio: 340 / 488; border-radius: 4px; display: block; transition: transform .15s; }
+.spycards img.pick { transform: translateY(-12px); outline: 3px solid #ffcf73; box-shadow: 0 0 14px #ffcf73; }
+.spycards img.xtra { outline: 2px solid #ffd91a; margin-left: 6px; }
+.spectator #hand, .spectator .actions { display: none; }
+.spectator #status { font-size: 13px; }
+@media (max-width: 700px) { .spycards img { width: 30px; } .spygrid { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); } }
