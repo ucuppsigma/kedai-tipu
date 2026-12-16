@@ -16,7 +16,7 @@ const COLORS = ['#c0392b', '#2e86c1', '#229954', '#d4ac0d', '#8e44ad', '#d35400'
 const NAMES = { K: 'King', Q: 'Queen', J: 'Jack', A: 'As' };
 const DEFAULTS = {
   maxPlayers: 10, perRank: 0, prize: 100000000, handSize: 5, maxPlay: 3, jokers: 2, targets: ['K', 'Q', 'J', 'A'],
-  gameMode: 'standar', unoOn: 1, unoChance: 20, unoDraws: 2, mode: 'revolver', chambers: 6, bullets: 1, chance: 25, turnTime: 45,
+  gameMode: 'standar', unoOn: 1, unoChance: 20, unoDraws: 2, bossOn: 1, mode: 'revolver', chambers: 6, bullets: 1, chance: 25, turnTime: 45,
 };
 
 const clamp = (v, lo, hi, d) => (Number.isFinite(+v) ? Math.min(hi, Math.max(lo, Math.round(+v))) : d);
@@ -28,8 +28,9 @@ const shuffle = (a) => {
   return a;
 };
 // ---------- skill (mode ilegal) ----------
-const SKILLS = { eye: { target: true }, sleight: {}, swap: { target: true }, curse: { target: true }, charm: {}, peek: {} };
-const SKILL_NAMES = { eye: 'Mata Elang', sleight: 'Tangan Dewa', swap: 'Rampas Takdir', curse: 'Peluru Terkutuk', charm: 'Jimat Nasib', peek: 'Mata Ketiga' };
+const SKILLS = { eye: { target: true }, sleight: {}, swap: { target: true }, curse: { target: true }, charm: {}, peek: {}, hunter: {}, chaos: {}, blind: { target: true } };
+const BLIND_CHANCE = 50; // peluang Telunjuk Takdir berhasil (%)
+const SKILL_NAMES = { eye: 'Mata Elang', sleight: 'Tangan Dewa', swap: 'Rampas Takdir', curse: 'Peluru Terkutuk', charm: 'Jimat Nasib', peek: 'Mata Ketiga', hunter: 'Jejak Pemburu', chaos: 'Badai Kekacauan', blind: 'Telunjuk Takdir' };
 const SKILL_IDS = Object.keys(SKILLS);
 const MAX_SKILLS = 3;
 const CURSE_BONUS = 0.3; // peluang tambahan kena tembak
@@ -116,6 +117,13 @@ function view(r, me) {
     reveal: r.reveal,
     roulette: r.roulette,
     winnerId: r.winnerId,
+    bossResult: r.bossResult || null,
+    boss: r.boss && {
+      playerId: r.boss.playerId, wins: r.boss.wins, round: r.boss.round, stage: r.boss.stage, result: r.boss.result, reason: r.boss.reason,
+      hand: r.boss.hand, hidden: r.boss.hidden, deckLeft: r.boss.deck.length, pTotal: bjTotal(r.boss.hand),
+      dealer: r.boss.dealer.map((c, i) => (i === 1 && r.boss.hidden ? null : c)),
+      dTotal: r.boss.dealer.length ? bjTotal(r.boss.hidden ? [r.boss.dealer[0]] : r.boss.dealer) : 0,
+    },
     mustAccuse: r.phase === 'play' && mustAccuse(r),
     msLeft: r.deadline ? Math.max(0, r.deadline - Date.now()) : 0,
     log: r.log,
@@ -123,12 +131,13 @@ function view(r, me) {
     skills: me.skills,
     extras: me.extras,
     // pemain yang sudah tersingkir boleh mengintip tangan pemain yang masih hidup
-    spy: !me.alive && !['lobby', 'intro', 'over'].includes(r.phase)
+    spy: !me.alive && !['lobby', 'intro', 'over', 'bossintro', 'boss'].includes(r.phase)
       ? r.players.filter((p) => p.alive).map((p) => ({
         id: p.id,
         hand: p.hand.map((c) => ({ id: c.id, r: c.r })),
         sel: r.phase === 'play' && r.turnId === p.id ? (p.sel || []).filter((id) => p.hand.some((c) => c.id === id)) : [],
         extras: p.extras.map((c) => ({ k: c.k, c: c.c })),
+        skills: p.skills.slice(),
       }))
       : null,
     players: r.players.map((p) => ({
@@ -153,12 +162,16 @@ function startGame(r) {
     p.hand = [];
     p.curse = false;
     p.shield = false;
+    p.bounty = false;
+    p.nextBonus = false;
     giveSkills(p, s.gameMode === 'ilegal' ? 2 : 0);
     const slots = shuffle([...Array(s.chambers).keys()]);
     p.bulletSlots = new Set(slots.slice(0, s.bullets));
   }
   r.round = 0;
   r.winnerId = null;
+  r.boss = null;
+  r.bossResult = null;
   r.log = [];
   r.shufflerId = r.players[crypto.randomInt(r.players.length)].id;
   // cerita pembuka dulu, baru ronde 1
@@ -191,6 +204,7 @@ function startRound(r, first = false) {
     p.curse = false;
     p.shield = false;
     p.extras = [];
+    p.bounty = false;
   }
   // tiap ronde baru: 1 skill acak untuk pemain hidup (maks 3 disimpan)
   if (r.settings.gameMode === 'ilegal' && !first) {
@@ -203,8 +217,8 @@ function startRound(r, first = false) {
   sync(r);
 }
 
-function deal(r) {
-  if (r.phase !== 'shuffle') return;
+function deal(r, forced = false) {
+  if (r.phase !== 'shuffle' && !forced) return;
   const s = r.settings;
   const living = alive(r);
   const perRank = rankCount(r);
@@ -219,7 +233,7 @@ function deal(r) {
   const order = { A: 0, K: 1, Q: 2, J: 3, JOKER: 4 };
   for (const p of living) p.hand = deck.splice(0, s.handSize).sort((a, b) => order[a.r] - order[b.r]);
   // kartu ekstra (mode ilegal): beberapa undian per pemain, tiap undian belum tentu dapat
-  if (s.gameMode === 'ilegal' && s.unoOn) {
+  if (!forced && s.gameMode === 'ilegal' && s.unoOn) {
     const colors = ['red', 'yellow', 'green', 'blue'];
     let x = 0;
     for (const p of living) {
@@ -231,6 +245,28 @@ function deal(r) {
     }
   }
   r.target = s.targets[crypto.randomInt(s.targets.length)];
+  // Jejak Pemburu: pemain yang berhasil menuduh ronde lalu dijamin pegang >= 2 kartu target
+  for (const p of living) {
+    if (!p.nextBonus) continue;
+    p.nextBonus = false;
+    const have = () => p.hand.filter((c) => c.r === r.target).length;
+    while (have() < 2) {
+      const mine = p.hand.findIndex((c) => c.r !== r.target && c.r !== 'JOKER');
+      if (mine < 0) break;
+      const fromDeck = deck.findIndex((c) => c.r === r.target);
+      if (fromDeck >= 0) {
+        [p.hand[mine], deck[fromDeck]] = [deck[fromDeck], p.hand[mine]];
+        continue;
+      }
+      const donor = living.find((q) => q !== p && !q.nextBonus && q.hand.some((c) => c.r === r.target));
+      if (!donor) break;
+      const di = donor.hand.findIndex((c) => c.r === r.target);
+      [p.hand[mine], donor.hand[di]] = [donor.hand[di], p.hand[mine]];
+    }
+    p.hand.sort((a, b) => order[a.r] - order[b.r]);
+    for (const q of living) q.hand.sort((a, b) => order[a.r] - order[b.r]);
+    privately(p, { skill: 'hunter', text: `Jejak Pemburu: kamu dijamin memegang minimal 2 kartu ${NAMES[r.target]} ronde ini.` });
+  }
   r.phase = 'deal';
   fx(r, 'shuffle');
   log(r, `Penjaga bar: "Kartu ronde ini ${NAMES[r.target]}!"`);
@@ -281,6 +317,10 @@ function accuse(r, p) {
   const accused = byId(r, r.lastPlay.playerId);
   const lied = r.lastPlay.cards.some((c) => c.r !== r.target && c.r !== 'JOKER');
   const loser = lied ? accused : p;
+  if (lied && p.bounty) {
+    p.nextBonus = true;
+    privately(p, { skill: 'hunter', text: 'Tuduhanmu berhasil! Ronde depan kamu dapat minimal 2 kartu yang diminta bartender.' });
+  }
   r.phase = 'reveal';
   r.turnId = null;
   r.reveal = { accuserId: p.id, accusedId: accused.id, cards: r.lastPlay.cards, lied, loserId: loser.id };
@@ -372,6 +412,18 @@ function useSkill(r, p, d) {
   } else if (id === 'charm') {
     p.shield = true;
     text = 'Jimat aktif: kalau kamu kena roulette ronde ini, 50% peluru meleset.';
+  } else if (id === 'hunter') {
+    if (p.bounty) return toast(p, 'Jejak Pemburu sudah aktif ronde ini.');
+    p.bounty = true;
+    text = 'Aktif. Kalau tuduhanmu berhasil ronde ini, ronde depan kamu dapat minimal 2 kartu target.';
+  } else if (id === 'chaos') {
+    shuffle(r.players);
+    r.shufflerId = r.players.find((q) => q.alive).id;
+    r.lastPlay = null;
+    r.pile = 0;
+    text = 'Kekacauan! Urutan duduk, kartu, dan perintah bartender diacak ulang.';
+  } else if (id === 'blind') {
+    text = `Kamu menunjuk ${t.name} tanpa bukti. Peluang berhasil ${BLIND_CHANCE}%...`;
   } else if (id === 'peek') {
     if (!r.lastPlay || r.lastPlay.playerId === p.id) return toast(p, 'Belum ada kartu yang dilempar.');
     const c = r.lastPlay.cards[crypto.randomInt(r.lastPlay.cards.length)];
@@ -381,6 +433,24 @@ function useSkill(r, p, d) {
   log(r, `${p.name} memakai ${SKILL_NAMES[id]}${t ? ` pada ${t.name}` : ''}.`);
   fx(r, 'skill', { skill: id, from: p.id, to: t ? t.id : null });
   privately(p, { skill: id, text });
+  sync(r);
+  if (id === 'chaos') deal(r, true);
+  if (id === 'blind') blindAccuse(r, p, t);
+}
+
+function blindAccuse(r, p, t) {
+  const lied = crypto.randomInt(100) < BLIND_CHANCE;
+  const loser = lied ? t : p;
+  if (lied && p.bounty) {
+    p.nextBonus = true;
+    privately(p, { skill: 'hunter', text: 'Tuduhanmu berhasil! Ronde depan kamu dapat minimal 2 kartu yang diminta bartender.' });
+  }
+  r.phase = 'reveal';
+  r.turnId = null;
+  r.reveal = { accuserId: p.id, accusedId: t.id, cards: [], lied, loserId: loser.id, blind: true, chance: BLIND_CHANCE };
+  log(r, `${p.name} menuduh ${t.name} secara buta: ${lied ? 'KENA!' : 'MELESET!'}`);
+  const other = loser.id === t.id ? p : t;
+  setTimer(r, 6, () => startRoulette(r, loser.id, other.id));
   sync(r);
 }
 
@@ -408,11 +478,131 @@ function useExtra(r, p, d) {
   }
 }
 
-function endGame(r) {
+// ---------- boss fight: blackjack melawan bartender (mode ilegal) ----------
+const BJ_RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+function bjDeck() {
+  const d = [];
+  for (const s of ['S', 'H', 'D', 'C']) for (const k of BJ_RANKS) d.push({ k, s });
+  return shuffle(d);
+}
+function bjTotal(hand) {
+  let t = 0;
+  let aces = 0;
+  for (const c of hand) {
+    if (c.k === 'A') { aces++; t += 11; } else if ('JQK'.includes(c.k)) t += 10; else t += Number(c.k);
+  }
+  while (t > 21 && aces > 0) { t -= 10; aces--; }
+  return t;
+}
+function startBoss(r, p) {
+  r.boss = { playerId: p.id, wins: { p: 0, b: 0 }, round: 0, deck: [], hand: [], dealer: [], hidden: true, stage: 'idle', result: null, reason: '' };
+  r.phase = 'bossintro';
+  r.target = null;
+  r.lastPlay = null;
+  r.reveal = null;
+  r.roulette = null;
+  r.turnId = null;
+  for (const q of r.players) q.hand = [];
+  r.skips = new Set();
+  log(r, 'Bartender menantang pemain terakhir bermain blackjack!');
+  setTimer(r, 120, () => bossRound(r));
+  sync(r);
+}
+function bossRound(r) {
+  const b = r.boss;
+  if (!b || !['bossintro', 'boss'].includes(r.phase)) return;
+  b.round++;
+  b.deck = bjDeck();
+  b.hand = [b.deck.pop(), b.deck.pop()];
+  b.dealer = [b.deck.pop(), b.deck.pop()];
+  b.hidden = true;
+  b.result = null;
+  b.reason = '';
+  r.phase = 'boss';
+  fx(r, 'bjdeal');
+  if (bjTotal(b.hand) === 21) {
+    b.stage = 'wait';
+    sync(r);
+    return setTimer(r, 1.8, () => bossDealer(r));
+  }
+  b.stage = 'player';
+  setTimer(r, byId(r, b.playerId).connected ? 30 : 2, () => bossStand(r));
+  sync(r);
+}
+function bossHit(r) {
+  const b = r.boss;
+  if (!b || r.phase !== 'boss' || b.stage !== 'player') return;
+  b.hand.push(b.deck.pop());
+  fx(r, 'bjdraw', { who: 'p' });
+  const t = bjTotal(b.hand);
+  if (t >= 21) {
+    b.stage = 'wait';
+    sync(r);
+    return setTimer(r, 1.3, () => (t > 21 ? bossResolve(r) : bossDealer(r)));
+  }
+  setTimer(r, 30, () => bossStand(r));
+  sync(r);
+}
+function bossStand(r) {
+  const b = r.boss;
+  if (!b || r.phase !== 'boss' || b.stage !== 'player') return;
+  bossDealer(r);
+}
+function bossDealer(r) {
+  const b = r.boss;
+  b.stage = 'dealer';
+  b.hidden = false;
+  fx(r, 'bjflip');
+  sync(r);
+  const step = () => {
+    if (bjTotal(b.hand) <= 21 && bjTotal(b.dealer) < 17) {
+      b.dealer.push(b.deck.pop());
+      fx(r, 'bjdraw', { who: 'b' });
+      sync(r);
+      setTimer(r, 1.2, step);
+    } else bossResolve(r);
+  };
+  setTimer(r, 1.4, step);
+}
+function bossResolve(r) {
+  const b = r.boss;
+  b.hidden = false;
+  b.stage = 'result';
+  const pv = bjTotal(b.hand);
+  const dv = bjTotal(b.dealer);
+  b.result = pv > 21 ? 'lose' : dv > 21 ? 'win' : pv > dv ? 'win' : pv < dv ? 'lose' : 'push';
+  b.reason = pv > 21 ? 'bust' : dv > 21 ? 'dealerbust' : '';
+  if (b.result === 'win') b.wins.p++;
+  if (b.result === 'lose') b.wins.b++;
+  log(r, `Blackjack ronde ${b.round}: ${pv} lawan ${dv} (${b.result === 'win' ? 'pemain menang' : b.result === 'lose' ? 'bartender menang' : 'seri'}).`);
+  fx(r, 'bjresult', { result: b.result });
+  setTimer(r, 4.5, () => {
+    if (b.wins.p >= 2) bossEnd(r, true);
+    else if (b.wins.b >= 2) bossEnd(r, false);
+    else bossRound(r);
+  });
+  sync(r);
+}
+function bossEnd(r, won) {
   clearTimer(r);
+  const p = byId(r, r.boss.playerId);
+  r.bossResult = won ? 'win' : 'lose';
   r.phase = 'over';
   r.turnId = null;
-  r.winnerId = alive(r)[0]?.id || null;
+  r.winnerId = won ? p.id : null;
+  log(r, won ? `${p.name} mengalahkan bartender!` : 'Bartender menang. Pemain pulang dengan tangan kosong.');
+  fx(r, won ? 'win' : 'bossLose');
+  sync(r);
+}
+
+function endGame(r) {
+  clearTimer(r);
+  r.turnId = null;
+  const last = alive(r)[0];
+  if (last && r.settings.gameMode === 'ilegal' && r.settings.bossOn && !r.boss) return startBoss(r, last);
+  if (r.boss && !r.bossResult) r.bossResult = 'lose';
+  r.phase = 'over';
+  r.winnerId = r.bossResult === 'lose' ? null : last?.id || null;
   fx(r, 'win');
   sync(r);
 }
@@ -469,7 +659,7 @@ io.on('connection', (socket) => {
     const used = new Set(r.players.map((p) => p.color));
     return {
       id: crypto.randomUUID().slice(0, 8), token: crypto.randomUUID(), name: clean,
-      color: COLORS.find((c) => !used.has(c)), alive: true, connected: true, hand: [], shots: 0, skills: [], extras: [], curse: false, shield: false,
+      color: COLORS.find((c) => !used.has(c)), alive: true, connected: true, hand: [], shots: 0, skills: [], extras: [], curse: false, shield: false, bounty: false, nextBonus: false,
     };
   }
 
@@ -526,6 +716,7 @@ io.on('connection', (socket) => {
     s.unoOn = clamp(d.unoOn, 0, 1, s.unoOn);
     s.unoChance = clamp(d.unoChance, 1, 100, s.unoChance);
     s.unoDraws = clamp(d.unoDraws, 1, 3, s.unoDraws);
+    s.bossOn = clamp(d.bossOn, 0, 1, s.bossOn);
     if (Array.isArray(d.targets)) {
       const t = ['K', 'Q', 'J', 'A'].filter((x) => d.targets.includes(x));
       if (t.length) s.targets = t;
@@ -537,6 +728,10 @@ io.on('connection', (socket) => {
     startGame(room);
   });
   on('skip', () => {
+    if (room.phase === 'bossintro') {
+      if (room.boss?.playerId === me.id) bossRound(room);
+      return;
+    }
     if (room.phase !== 'intro') return;
     room.skips.add(me.id);
     if (room.players.every((p) => !p.connected || room.skips.has(p.id))) startRound(room, true);
@@ -551,6 +746,8 @@ io.on('connection', (socket) => {
     syncDead(room);
   });
   on('accuse', () => accuse(room, me));
+  on('bjhit', () => room.boss?.playerId === me.id && bossHit(room));
+  on('bjstand', () => room.boss?.playerId === me.id && bossStand(room));
   on('pull', () => room.phase === 'roulette' && room.roulette.playerId === me.id && pull(room));
   on('again', () => {
     if (!isHost() || room.phase !== 'over') return;
@@ -558,6 +755,8 @@ io.on('connection', (socket) => {
     for (const p of room.players) Object.assign(p, { alive: true, hand: [], shots: 0, skills: [], extras: [], curse: false, shield: false });
     room.phase = 'lobby';
     room.log = [];
+    room.boss = null;
+    room.bossResult = null;
     sync(room);
   });
   on('leave', () => {

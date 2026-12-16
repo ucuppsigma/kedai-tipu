@@ -56,6 +56,7 @@ document.querySelectorAll('.leave').forEach((b) => {
     socket.emit('leave');
     store.del('kedai');
     state = null;
+    winSeen = false;
     modalKey = '';
     hideStory();
     $('#overlay').hidden = true;
@@ -229,7 +230,8 @@ function renderModal() {
     modal.innerHTML = `${deck(true)}<p>Kartu yang diminta penjaga bar:</p><div class="big">${cardImg(s.target)}</div><h2>${NAMES[s.target]}</h2>`;
   } else if (s.phase === 'reveal') {
     const r = s.reveal;
-    modal.innerHTML = `<h2>${nameOf(r.accuserId)} menuduh ${nameOf(r.accusedId)}!</h2>
+    if (r.blind) modal.innerHTML = `<h2>${nameOf(r.accuserId)} menunjuk ${nameOf(r.accusedId)} dengan Telunjuk Takdir!</h2><div class="dice">🎲</div><p>Peluang berhasil ${r.chance}%</p><p class="verdict" style="--d:1.8s">${r.lied ? 'KENA!' : 'MELESET!'} <b>${nameOf(r.loserId)}</b> harus main roulette.</p>`;
+    else modal.innerHTML = `<h2>${nameOf(r.accuserId)} menuduh ${nameOf(r.accusedId)}!</h2>
       <div class="flips">${r.cards.map((c, i) => `<div class="flip" style="--d:${0.6 + i * 0.35}s"><div class="${c.r === s.target || c.r === 'JOKER' ? 'ok' : 'bad'}">${cardImg(c.r)}<i></i></div></div>`).join('')}</div>
       <p class="verdict" style="--d:${0.9 + r.cards.length * 0.35}s">${r.lied ? 'BOHONG!' : 'JUJUR!'} <b>${nameOf(r.loserId)}</b> harus main roulette.</p>`;
   } else if (s.phase === 'roulette' || s.phase === 'result') {
@@ -260,6 +262,16 @@ function renderModal() {
     const i = s.players.indexOf(w);
     modal.innerHTML = `<h2>${w ? `${esc(w.name)} menang!` : 'Game selesai'}</h2>${w ? `<p class="prize">Membawa pulang ${rupiah(s.settings.prize * s.players.length)}</p>` : ''}${w ? `<div class="winner">${avatar(w.color, i)}</div>` : ''}
       ${s.you === s.hostId ? '<button class="primary" id="again">Main lagi</button>' : '<p>Menunggu host untuk main lagi…</p>'}<button id="quit">Keluar</button>`;
+    const bp = s.boss && find(s.boss.playerId);
+    const bossHead = s.bossResult === 'lose'
+      ? `<h2>Bartender menang!</h2><p>${esc(bp?.name || '')} pulang dengan tangan kosong.</p><div class="winner">${avatar('#3b3b46', 0, false, true)}</div>`
+      : s.bossResult === 'win' && w
+        ? `<h2>${esc(w.name)} mengalahkan bartender!</h2><p class="prize">Membawa pulang ${rupiah(s.settings.prize * s.players.length)} dan kini menjadi bartender baru.</p><div class="winner">${avatar(w.color, i, false, true)}</div>`
+        : '';
+    if (bossHead) {
+      modal.querySelectorAll('h2, .prize, .winner').forEach((e) => e.remove());
+      modal.insertAdjacentHTML('afterbegin', bossHead);
+    }
     if ($('#again')) $('#again').onclick = () => socket.emit('again');
     $('#quit').onclick = () => $('.leave').click();
   }
@@ -278,12 +290,46 @@ const SLIDES_ILG = [
   () => 'Di sini semua orang membawa sesuatu yang terlarang: ramuan, jimat, dan kartu ekstra yang bisa membalik nasib atau menghapus peluru.',
   (n, fee) => `Koper berisi ${rupiah(n * fee)} menunggu satu orang saja. Curang itu sah, asal tidak ketahuan. Selamat bermain.`,
 ];
+const winnerName = () => state.players.find((p) => p.id === state.winnerId)?.name || 'Seseorang';
+const WIN_SLIDES = [
+  (n, fee, w) => `Pelatuk terakhir berbunyi. Satu per satu kursi di meja bundar itu kosong, sampai hanya ${w} yang masih duduk di sana.`,
+  (n, fee, w) => `Bartender menutup buku kasnya, lalu menggeser koper ke depan ${w}. ${rupiah(n * fee)} kini miliknya.`,
+  (n, fee, w) => `Fajar menyingsing di luar Kedai Tipu. ${w} melangkah pergi membawa koper dan cerita yang tidak akan dipercaya siapa pun.`,
+];
+const WIN_SLIDES_ILG = [
+  (n, fee, w) => `Lampu bawah tanah berkedip, lalu ruangan jadi hening. Hanya ${w} yang masih bernapas di meja itu.`,
+  (n, fee, w) => `Tidak ada yang bertanya bagaimana caranya. Koper dibuka: ${rupiah(n * fee)}, dan semua utang malam ini lunas.`,
+  (n, fee, w) => `${w} menaiki tangga menuju pagi. Di belakangnya, pintu itu terkunci lagi. Sampai malam berikutnya.`,
+];
+const BOSS_INTRO = [
+  (n, fee, w) => `Hanya satu orang tersisa di meja: ${w}. Bartender berhenti mengelap gelas dan menatap koper berisi ${rupiah(n * fee)} di depanmu.`,
+  () => '"Belum pernah ada yang pulang membawa uang ini," katanya pelan. "Kedai ini tidak terima kalah."',
+  () => 'Ia mengocok satu dek kartu. "Blackjack. Tiga ronde, siapa menang dua kali, dialah pemilik koper dan kedai ini."',
+];
+const BOSS_WIN = [
+  (n, fee, w) => `Kartu terakhir terbuka. Bartender terdiam, lalu mendorong koper ${rupiah(n * fee)} ke arah ${w}. Tidak ada sepatah kata pun.`,
+  () => 'Sesuai aturan kedai, yang kalah menghadapi pelatuknya sendiri. Bartender mengambil revolver itu dengan tangan gemetar… dan menarik pelatuknya.',
+  (n, fee, w) => `Malam itu juga, celemek berpindah tangan. ${w} kini berdiri di balik meja bar, dan pintu Kedai Tipu terbuka untuk pemain berikutnya.`,
+];
+const BOSS_LOSE = [
+  () => 'Bartender tersenyum tipis dan menarik koper itu kembali ke sisinya. "Sudah kubilang, kedai ini tidak pernah kalah."',
+  (n, fee, w) => `${w} berjalan keluar menembus hujan, tanpa koper dan tanpa sepatah kata. Pintu Kedai Tipu menutup di belakangnya.`,
+];
+const storyWho = () => state.players.find((p) => p.id === (state.boss?.playerId || state.winnerId))?.name || 'Seseorang';
+let winSeen = false;
 let story = null;
 
-function startStory() {
+function startStory(kind = 'intro') {
   if (story) return;
   const ilg = state.settings.gameMode === 'ilegal';
-  story = { idx: 0, full: '', typing: false, done: false, slides: ilg ? SLIDES_ILG : SLIDES, pre: ilg ? 'ilg' : '' };
+  const [slides, pre] = {
+    intro: ilg ? [SLIDES_ILG, 'ilg'] : [SLIDES, ''],
+    win: ilg ? [WIN_SLIDES_ILG, 'winilg'] : [WIN_SLIDES, 'win'],
+    bossintro: [BOSS_INTRO, 'boss'],
+    bosswin: [BOSS_WIN, 'bosswin'],
+    bosslose: [BOSS_LOSE, 'bosslose'],
+  }[kind];
+  story = { kind, idx: 0, full: '', typing: false, done: false, slides, pre };
   $('#story').hidden = false;
   $('#stWait').hidden = true;
   $('#stDots').innerHTML = story.slides.map(() => '<i></i>').join('');
@@ -301,8 +347,9 @@ function showSlide() {
   void img.offsetWidth; // ulang animasi
   img.style.backgroundImage = `url(story/${story.pre}${story.idx + 1}.jpg)`;
   img.classList.add('show');
-  if (story.idx === 0) tone(story.pre ? 'knock' : 'thunder');
-  story.full = story.slides[story.idx](state.players.length, state.settings.prize);
+  if (story.idx === 0 && story.kind === 'intro') tone(story.pre ? 'knock' : 'thunder');
+  if (story.idx === 0 && story.kind === 'bossintro') tone('s_curse');
+  story.full = story.slides[story.idx](state.players.length, state.settings.prize, story.kind === 'intro' ? '' : storyWho());
   story.typing = true;
   let pos = 0;
   $('#stText').textContent = '';
@@ -328,8 +375,16 @@ function endStory() {
   if (!story || story.done) return;
   stopTimers();
   story.done = true;
+  if (['win', 'bosswin', 'bosslose'].includes(story.kind)) {
+    winSeen = true;
+    hideStory();
+    modalKey = '';
+    renderModal();
+    return;
+  }
+  $('#stWait').textContent = story.kind === 'bossintro' ? 'Bartender menyiapkan kartu…' : 'Menunggu pemain lain…';
   $('#stWait').hidden = false;
-  socket.emit('skip');
+  if (story.kind === 'intro' || state.boss?.playerId === state.you) socket.emit('skip');
 }
 function hideStory() {
   stopTimers();
@@ -344,12 +399,20 @@ $('#stSkip').onclick = (e) => {
 
 socket.on('state', (s) => {
   state = s;
-  if (s.phase === 'intro') startStory();
+  if (s.phase !== 'over') winSeen = false;
+  if (s.phase === 'intro') startStory('intro');
+  else if (s.phase === 'bossintro') startStory('bossintro');
+  else if (s.phase === 'over' && !winSeen) startStory(s.bossResult === 'win' ? 'bosswin' : s.bossResult === 'lose' ? 'bosslose' : 'win');
   else hideStory();
   deadline = s.msLeft ? Date.now() + s.msLeft : 0;
   if (s.phase === 'lobby') {
     show('lobby');
     renderLobby();
+    $('#overlay').hidden = true;
+    modalKey = '';
+  } else if (s.phase === 'boss') {
+    show('boss');
+    renderBoss();
     $('#overlay').hidden = true;
     modalKey = '';
   } else {
@@ -365,6 +428,8 @@ socket.on('state', (s) => {
 socket.on('fx', (e) => {
   if (e.type === 'skill') return skillEffect(e);
   if (e.type === 'extra') return extraEffect(e);
+  if (e.type === 'bjresult') return bossFlash(e.result);
+  if (['bjdeal', 'bjdraw', 'bjflip'].includes(e.type)) return tone('card');
   if (e.type !== 'bang' && e.type !== 'click') tone(e.type);
 });
 window.addEventListener('resize', () => state && state.phase !== 'lobby' && renderGame());
@@ -381,7 +446,7 @@ const isMyTurn = () => state.phase === 'play' && state.turnId === state.you;
 function renderSkills() {
   const box = $('#skills');
   const me = state?.players.find((p) => p.id === state.you);
-  const on = state && state.settings.gameMode === 'ilegal' && !['lobby', 'intro', 'over'].includes(state.phase) && me?.alive;
+  const on = state && state.settings.gameMode === 'ilegal' && !['lobby', 'intro', 'over', 'bossintro', 'boss'].includes(state.phase) && me?.alive;
   if (!on) {
     box.hidden = true;
     closeSkill();
@@ -497,7 +562,7 @@ function xcards(r) {
 function renderExtras() {
   const box = $('#extras');
   const me = state?.players.find((p) => p.id === state.you);
-  const on = state && state.settings.gameMode === 'ilegal' && !['lobby', 'intro', 'over'].includes(state.phase) && me?.alive && state.extras.length;
+  const on = state && state.settings.gameMode === 'ilegal' && !['lobby', 'intro', 'over', 'bossintro', 'boss'].includes(state.phase) && me?.alive && state.extras.length;
   if (!on) {
     box.hidden = true;
     if (!state || ['lobby', 'intro'].includes(state.phase)) seenExtras = new Set();
@@ -543,6 +608,72 @@ function renderSpy() {
       const p = s.players.find((q) => q.id === e.id);
       const turn = s.turnId === e.id && s.phase === 'play';
       return `<div class="spyrow${turn ? ' turn' : ''}"><div class="spyname">${esc(p.name)}${turn ? (e.sel.length ? ` · memilih ${e.sel.length} kartu` : ' · giliran') : ''}</div>
-        <div class="spycards">${e.hand.map((c) => `<img class="${e.sel.includes(c.id) ? 'pick' : ''}" src="cards/${c.r}.jpg" alt="${NAMES[c.r]}">`).join('')}${e.extras.map((c) => `<img class="xtra" src="cards/${EXTRA_META[c.k].img}_${c.c}.jpg" alt="${EXTRA_META[c.k].name}">`).join('')}</div></div>`;
+        ${e.skills.length ? `<div class="spyskills"><small>Skill:</small>${e.skills.map((id) => `<span class="chip" style="--c:${SKILL_META[id].color}" title="${SKILL_META[id].desc}">${SKILL_META[id].icon}${SKILL_META[id].name}</span>`).join('')}</div>` : ''}
+        <div class="spycards">${e.hand.map((c) => `<img class="${e.sel.includes(c.id) ? 'pick' : ''}" src="cards/${c.r}.jpg" alt="${NAMES[c.r]}">`).join('')}${e.extras.length ? '<span class="xlbl">Ekstra</span>' : ''}${e.extras.map((c) => `<img class="xtra" src="cards/${EXTRA_META[c.k].img}_${c.c}.jpg" alt="${EXTRA_META[c.k].name}">`).join('')}</div></div>`;
     }).join('') + '</div>';
+}
+
+// ---------- boss fight: blackjack ----------
+const SUIT = { S: '♠', H: '♥', D: '♦', C: '♣' };
+let bossSeen = { round: 0, p: 0, d: 0, hidden: true };
+$('#bsKeeper').innerHTML = avatar('#3b3b46', 0, false, true);
+const pcard = (c) => (c
+  ? `<div class="pc${c.s === 'H' || c.s === 'D' ? ' red' : ''}"><span class="tl">${c.k}<br>${SUIT[c.s]}</span><span class="mid">${SUIT[c.s]}</span><span class="br">${c.k}<br>${SUIT[c.s]}</span></div>`
+  : '<div class="pc back"></div>');
+
+function renderBoss() {
+  const s = state;
+  const b = s.boss;
+  const mine = b.playerId === s.you;
+  const who = esc(s.players.find((p) => p.id === b.playerId)?.name || '?');
+  $('#bsInfo').innerHTML = `<b class="badge">BOSS</b> Blackjack · Ronde ${b.round}`;
+  $('#bsScore').innerHTML = `${who} <b>${b.wins.p}</b> – <b>${b.wins.b}</b> Bartender`;
+  if (bossSeen.round !== b.round) bossSeen = { round: b.round, p: 0, d: 0, hidden: true };
+  const dealer = $('#bsDealer');
+  const player = $('#bsPlayer');
+  dealer.innerHTML = b.dealer.map(pcard).join('');
+  player.innerHTML = b.hand.map(pcard).join('');
+  const deck = $('#bsDeck').getBoundingClientRect();
+  const fly = (row, from) => [...row.children].forEach((el, i) => {
+    if (i < from) return;
+    const r = el.getBoundingClientRect();
+    el.animate([
+      { transform: `translate(${deck.left - r.left}px, ${deck.top - r.top}px) rotate(-25deg) scale(.7)`, opacity: 0.2 },
+      { transform: 'none', opacity: 1 },
+    ], { duration: 550, delay: (i - from) * 220, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' });
+  });
+  fly(dealer, bossSeen.d);
+  fly(player, bossSeen.p);
+  if (bossSeen.hidden && !b.hidden && dealer.children[1]) dealer.children[1].animate([{ transform: 'rotateY(90deg)' }, { transform: 'none' }], { duration: 500 });
+  bossSeen.p = b.hand.length;
+  bossSeen.d = b.dealer.length;
+  bossSeen.hidden = b.hidden;
+  $('#bsDealerTotal').textContent = b.hidden ? `Bartender: ${b.dTotal} + ?` : `Bartender: ${b.dTotal}${b.dTotal > 21 ? ' (bust)' : ''}`;
+  $('#bsPlayerTotal').textContent = `${s.players.find((p) => p.id === b.playerId)?.name}: ${b.pTotal}${b.pTotal > 21 ? ' (bust)' : ''}`;
+  $('#bsActions').hidden = !mine;
+  $('#bshit').disabled = !(mine && b.stage === 'player');
+  $('#bsstand').disabled = !(mine && b.stage === 'player');
+  const msg = {
+    player: mine ? 'Giliranmu: ambil kartu atau cukup?' : `${who} sedang berpikir…`,
+    wait: '…',
+    dealer: 'Bartender membuka kartunya…',
+    result: b.result === 'win' ? (b.reason === 'dealerbust' ? 'Bartender bust! Ronde ini milik pemain.' : 'Pemain menang ronde ini!')
+      : b.result === 'lose' ? (b.reason === 'bust' ? 'Bust! Lebih dari 21.' : 'Bartender menang ronde ini.') : 'Seri! Ronde diulang.',
+  }[b.stage] || '';
+  $('#bsMsg').textContent = msg;
+  $('#bsMsg').className = b.stage === 'result' ? b.result : '';
+}
+$('#bshit').onclick = () => socket.emit('bjhit');
+$('#bsstand').onclick = () => socket.emit('bjstand');
+
+function bossFlash(result) {
+  const map = { win: ['#4cd97b', 'PEMAIN MENANG'], lose: ['#ff3b30', 'BARTENDER MENANG'], push: ['#b0b0b0', 'SERI'] };
+  const [c, text] = map[result];
+  const el = document.createElement('div');
+  el.className = 'sfx bj';
+  el.style.setProperty('--c', c);
+  el.innerHTML = `<div class="sfx-ring"></div><div class="sfx-title">${text}</div>`;
+  $('#skillfx').appendChild(el);
+  tone(result === 'win' ? 'win' : result === 'lose' ? 's_curse' : 'click');
+  setTimeout(() => el.remove(), 2800);
 }

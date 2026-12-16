@@ -52,5 +52,10 @@ Tiap ronde, tiap pemain mendapat beberapa "undian" kartu ekstra (Kartu Balik ata
 - Kartu Lewati: kamu lolos, tidak ada yang menembak di ronde itu.
 Kartu yang tidak terpakai hangus saat ronde berakhir. Pengaturannya (aktif/mati, peluang tiap undian, jumlah undian per ronde) ada di panel host sebelum game mulai. Gambar kartunya ada di `public/cards/` (rev_*.jpg dan skip_*.jpg).
 
+Saat game selesai, pemenang dirayakan dengan cutscene 3 adegan (gambar `public/story/win1-3.jpg` untuk Standar, `winilg1-3.jpg` untuk Ilegal), lalu muncul layar pemenang.
+
+### Boss fight (Mode Ilegal)
+Kalau tinggal satu pemain hidup dan "Boss fight" aktif di pengaturan host, bartender menantangnya bermain blackjack, best of three (menang 2 kali). Tidak ada skill atau kartu ekstra di sini. Menang: pemain membawa hadiah, bartender menghadapi pelatuk, dan pemain jadi bartender berikutnya. Kalah: pemain pulang dengan tangan kosong. Cutscene pembuka, menang, dan kalah punya gambar sendiri (`public/story/boss*.jpg`).
+
 ## Penonton
 Pemain yang sudah tersingkir bisa melihat tangan semua pemain yang masih hidup (juga kartu ekstra di Mode Ilegal), dan melihat kartu apa yang sedang dipilih pemain yang gilirannya sebelum dilempar. Pemain yang masih hidup tidak menerima data ini.

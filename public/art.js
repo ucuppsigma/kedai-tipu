@@ -104,6 +104,7 @@ function tone(kind) {
     if (kind === 's_peek') { beep(0, 440, 0.6, 0.15); beep(0.1, 466, 0.6, 0.15); noise(0, 0.4, 0.15, 3000, 'highpass'); }
     if (kind === 'x_reverse') { noise(0, 0.6, 0.4, 1200, 'bandpass'); beep(0, 300, 0.15, 0.25); beep(0.15, 600, 0.15, 0.25); beep(0.3, 300, 0.15, 0.25); beep(0.45, 700, 0.3, 0.25); }
     if (kind === 'x_skip') { beep(0, 110, 0.4, 0.6); noise(0, 0.2, 0.5, 800); beep(0.28, 880, 0.12, 0.2); beep(0.4, 1175, 0.3, 0.2); }
+    if (kind === 'card') noise(0, 0.12, 0.35, 2000, 'bandpass');
     if (kind === 'win') [523, 659, 784, 1047].forEach((f, i) => beep(i * 0.15, f, 0.4));
   } catch { /* browser tanpa audio */ }
 }
@@ -135,6 +136,21 @@ const SKILL_META = {
     name: 'Jimat Nasib', color: '#4cd97b', target: false,
     desc: 'Kalau kamu harus main roulette di ronde ini, ada 50% peluang peluru yang mengenaimu meleset. Pasang sebelum kena tuduh.',
     icon: SVG('<path d="M32 6l22 8v16c0 14-10 24-22 28C20 54 10 44 10 30V14z"/><path d="M32 20v22M21 31h22"/>'),
+  },
+  hunter: {
+    name: 'Jejak Pemburu', color: '#ff9f1a', target: false,
+    desc: 'Pasang sebelum menuduh. Kalau tuduhanmu berhasil di ronde ini, ronde berikutnya kamu dijamin memegang minimal 2 kartu yang diminta bartender. Efeknya hanya 1 ronde.',
+    icon: SVG('<circle cx="32" cy="32" r="20"/><circle cx="32" cy="32" r="7"/><path d="M32 4v14M32 46v14M4 32h14M46 32h14"/>'),
+  },
+  chaos: {
+    name: 'Badai Kekacauan', color: '#ff7a2f', target: false,
+    desc: 'Mengacak ulang urutan duduk, mengocok ulang semua kartu, dan bartender menentukan ulang kartu yang diminta. Kartu yang sudah dilempar hangus dan ronde dimulai dari awal.',
+    icon: SVG('<path d="M10 14h44M16 26h34M22 38h22M28 50h10"/><path d="M50 50l-8-4 4 8z" fill="currentColor"/>'),
+  },
+  blind: {
+    name: 'Telunjuk Takdir', color: '#ff5fa2', target: true,
+    desc: 'Tuduh pemain mana pun, tidak harus yang tepat sebelummu, tanpa melihat kartunya. Peluang berhasil 50%: kalau kena, dia yang main roulette, kalau meleset, kamu yang main roulette.',
+    icon: SVG('<path d="M24 56V30a5 5 0 0110 0V14a5 5 0 0110 0v22a5 5 0 0110 0v4a5 5 0 0110 0v14l-6 8H30z" transform="translate(-6 -4) scale(.95)"/>'),
   },
   peek: {
     name: 'Mata Ketiga', color: '#19d3c5', target: false,

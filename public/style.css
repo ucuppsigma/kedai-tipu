@@ -300,3 +300,40 @@ body.shake { animation: shakebody .7s; }
 .spectator #hand, .spectator .actions { display: none; }
 .spectator #status { font-size: 13px; }
 @media (max-width: 700px) { .spycards img { width: 30px; } .spygrid { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); } }
+
+.spyskills { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 2px; }
+.spyskills small { font-size: 11px; opacity: .7; }
+.chip { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; padding: 1px 6px 1px 3px; border: 1px solid var(--c); border-radius: 10px; background: color-mix(in srgb, var(--c) 20%, #150b06); }
+.chip svg { width: 14px; height: 14px; color: var(--c); }
+.xlbl { align-self: flex-end; font-size: 10px; color: #ffd91a; margin-left: 6px; writing-mode: vertical-rl; transform: rotate(180deg); }
+
+/* boss fight */
+#boss header { z-index: 20; }
+#bsFelt { position: absolute; left: 50%; top: 56%; width: min(960px, 96vw); height: 62vh; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(#2f6b45, #17402a 70%); border: 14px solid #6d4423; box-shadow: 0 22px 0 #3a2010, 0 45px 60px #000b, inset 0 0 50px #000a; }
+#bsKeeper { position: absolute; left: 50%; top: 42px; transform: translateX(-50%); z-index: 5; }
+#bsKeeper svg { width: min(120px, 22vw); display: block; filter: drop-shadow(0 8px 8px #000a); }
+.bstotal { position: absolute; left: 50%; transform: translateX(-50%); z-index: 6; background: #000b; padding: 2px 12px; border-radius: 10px; font-size: 15px; white-space: nowrap; }
+#bsDealerTotal { top: calc(42px + min(150px, 27vw)); }
+#bsPlayerTotal { bottom: 84px; }
+.bsrow { position: absolute; left: 0; right: 0; display: flex; justify-content: center; gap: 8px; z-index: 6; min-height: calc(var(--cw) * 1.4); --cw: min(84px, 17vw); }
+#bsDealer { top: calc(42px + min(150px, 27vw) + 30px); }
+#bsPlayer { bottom: 118px; }
+.pc { width: var(--cw); aspect-ratio: 5 / 7; background: #f8f1df; color: #1a1a1d; border-radius: 8px; position: relative; box-shadow: 0 6px 14px #000b; font-family: Georgia, serif; font-weight: bold; }
+.pc.red { color: #c0261b; }
+.pc .tl, .pc .br { position: absolute; font-size: calc(var(--cw) * .22); line-height: 1.05; text-align: center; }
+.pc .tl { left: 6px; top: 4px; }
+.pc .br { right: 6px; bottom: 4px; transform: rotate(180deg); }
+.pc .mid { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: calc(var(--cw) * .6); }
+.pc.back { background: repeating-linear-gradient(45deg, #7d1f1a 0 5px, #a8362b 5px 10px); border: 3px solid #f6e7c8; }
+#bsDeck { position: absolute; right: 9%; top: 52%; width: calc(min(84px, 17vw) * .8); aspect-ratio: 5 / 7; z-index: 4; }
+#bsDeck i { position: absolute; inset: 0; border-radius: 6px; background: repeating-linear-gradient(45deg, #7d1f1a 0 4px, #a8362b 4px 8px); border: 2px solid #f6e7c8; }
+#bsDeck i:nth-child(1) { translate: 0 0; } #bsDeck i:nth-child(2) { translate: -2px -2px; } #bsDeck i:nth-child(3) { translate: -4px -4px; }
+#bsDeck i:nth-child(4) { translate: -6px -6px; } #bsDeck i:nth-child(5) { translate: -8px -8px; }
+#bsMsg { position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%); z-index: 7; background: #000c; padding: 6px 16px; border-radius: 12px; font-size: 17px; text-align: center; max-width: 80vw; }
+#bsMsg.win { background: #1f6b35; } #bsMsg.lose { background: #8e2118; } #bsMsg.push { background: #4a4a4a; }
+#bsActions { position: absolute; left: 0; right: 0; bottom: 18px; display: flex; gap: 12px; justify-content: center; z-index: 8; }
+#bsActions button { font-size: 18px; padding: 10px 26px; }
+.sfx.bj { background: radial-gradient(circle, color-mix(in srgb, var(--c) 40%, transparent), #000a 70%); }
+.dice { font-size: 80px; animation: dice 1.6s ease-out both; }
+@keyframes dice { from { transform: rotate(0) scale(.3); } 70% { transform: rotate(900deg) scale(1.2); } to { transform: rotate(1080deg) scale(1); } }
+@media (max-width: 700px) { #bsDeck { right: 3%; } #bsMsg { font-size: 14px; top: 50%; } #bsPlayer { bottom: 130px; } #bsPlayerTotal { bottom: 100px; } #bsActions button { padding: 8px 18px; } }
