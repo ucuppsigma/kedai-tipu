@@ -331,6 +331,10 @@ function startStory(kind = 'intro') {
     win: ilg ? [WIN_SLIDES_ILG, 'winilg'] : [WIN_SLIDES, 'win'],
     bossintro: [BOSS_INTRO, 'boss'],
     subintro: [SUB_INTRO, 'sub'],
+    subemerg: [SUB_EMERG, 'subemerg'],
+    subascend: [SUB_ASCEND, 'subascend'],
+    subkey: [SUB_KEY, 'subkey'],
+    subcut: [SUB_CUT, 'subcut'],
     subcrew: [SUB_CREW, 'subcrew'],
     subsab: [SUB_SAB, 'subsab'],
     bosswin: [BOSS_WIN, 'bosswin'],
@@ -357,6 +361,8 @@ function showSlide() {
   if (story.idx === 0 && story.kind === 'intro') tone(story.pre ? 'knock' : 'thunder');
   if (story.idx === 0 && story.kind === 'bossintro') tone('s_curse');
   if (story.idx === 0 && story.kind === 'subintro') tone('sonar');
+  if (story.idx === 0 && story.kind === 'subemerg') tone('alarm');
+  if (story.idx === 0 && story.kind === 'subascend') tone('sonar');
   story.full = story.slides[story.idx](state.players.length, state.settings.prize, story.kind === 'intro' ? '' : storyWho());
   story.typing = true;
   let pos = 0;
@@ -383,7 +389,7 @@ function endStory() {
   if (!story || story.done) return;
   stopTimers();
   story.done = true;
-  if (['win', 'bosswin', 'bosslose', 'subcrew', 'subsab'].includes(story.kind)) {
+  if (['win', 'bosswin', 'bosslose', 'subcrew', 'subsab', 'subkey', 'subcut'].includes(story.kind)) {
     winSeen = true;
     hideStory();
     modalKey = '';
@@ -393,7 +399,7 @@ function endStory() {
   }
   $('#stWait').textContent = story.kind === 'bossintro' ? 'Bartender menyiapkan kartu…' : 'Menunggu pemain lain…';
   $('#stWait').hidden = false;
-  if (story.kind === 'intro' || story.kind === 'subintro' || state.boss?.playerId === state.you) socket.emit('skip');
+  if (story.kind === 'intro' || story.kind === 'subintro' || story.kind === 'subemerg' || story.kind === 'subascend' || state.boss?.playerId === state.you) socket.emit('skip');
 }
 function hideStory() {
   stopTimers();
@@ -413,7 +419,8 @@ socket.on('state', (s) => {
   if (s.phase === 'intro') startStory('intro');
   else if (s.phase === 'sintro') startStory('subintro');
   else if (s.phase === 'bossintro') startStory('bossintro');
-  else if (s.phase === 'over' && !winSeen) startStory(s.game === 'sub' ? (s.sub.winner === 'crew' ? 'subcrew' : 'subsab') : s.bossResult === 'win' ? 'bosswin' : s.bossResult === 'lose' ? 'bosslose' : 'win');
+  else if (s.phase === 'sfin' && s.sub && s.sub.final && !s.sub.final.started) startStory(s.sub.final.type === 'crew' ? 'subemerg' : 'subascend');
+  else if (s.phase === 'over' && !winSeen) startStory(s.game === 'sub' ? (s.sub.how === 'key' ? 'subkey' : s.sub.how === 'cut' ? 'subcut' : s.sub.winner === 'crew' ? 'subcrew' : 'subsab') : s.bossResult === 'win' ? 'bosswin' : s.bossResult === 'lose' ? 'bosslose' : 'win');
   else hideStory();
   deadline = s.msLeft ? Date.now() + s.msLeft : 0;
   if (s.game === 'sub') {

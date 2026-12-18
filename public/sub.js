@@ -26,6 +26,26 @@ const SUB_SAB = [
   () => 'Tanpa tenaga, Nautilus-9 meluncur turun ke dasar palung, makin dalam dan makin sunyi.',
   (n, f, w) => `Dalam gelap itu terdengar tawa pelan. ${w} sudah merencanakan ini sejak kapal belum berlayar.`,
 ];
+const SUB_EMERG = [
+  () => 'Indikator daya menyentuh nol. Nautilus-9 gelap dan semua sistem berhenti. Hanya satu panel merah di dinding belakang yang masih menyala.',
+  () => 'Mode Darurat aktif. Program sabotase yang menyedot daya ternyata ditanam oleh seorang Dalang. Kepala Teknisi memegang Kunci Cadangan, dan ia punya satu kesempatan untuk mengunci orang yang tepat.',
+];
+const SUB_ASCEND = [
+  () => 'Kelima sistem menyala kembali. Nautilus-9 bersiap naik ke permukaan, tetapi prosedur naik hanya bisa dibuka dengan Kunci Master di tangan Kepala Teknisi.',
+  () => 'Di tengah sorak kru, sang Dalang menyelinap ke lemari kabel. Satu kesempatan terakhir: memutus Kunci Master milik orang yang ia curigai sebagai Kepala Teknisi.',
+];
+const SUB_KEY = [
+  () => 'Kunci Cadangan berputar. Telunjuk Kepala Teknisi mengarah tepat ke sang Dalang, dan bunyi klik logam terdengar di seluruh ruang kendali.',
+  () => 'Program sabotase terhenti. Daya cadangan menyala dan Nautilus-9 mulai naik, melewati gelapnya palung menuju cahaya.',
+  (n, f, w) => `Fajar menyambut mereka di permukaan. Penyabot yang menyamar, ${w}, akhirnya terbongkar dan digiring keluar dari ruang kendali.`,
+];
+const SUB_CUT = [
+  () => 'Kabel itu putus tepat di tangan pemegang Kunci Master. Percikan api menyambar, lalu semuanya sunyi. Prosedur naik terkunci selamanya.',
+  () => 'Tanpa Kunci Master, Nautilus-9 tak bisa naik. Ia meluncur turun ke dasar palung, makin dalam dan makin sunyi.',
+  (n, f, w) => `Dalam gelap itu terdengar tawa pelan. ${w} sudah merencanakan ini sejak kapal belum berlayar.`,
+];
+const SPECIAL_NAME = { teknisi: 'Kepala Teknisi', dalang: 'Dalang' };
+const roleLabel = (S) => (S.special ? SPECIAL_NAME[S.special].toUpperCase() : S.role === 'saboteur' ? 'PENYABOT' : 'KRU');
 function subWho() {
   const r = state.sub?.roles;
   const names = state.players.filter((p) => r && r[p.id] === 'saboteur').map((p) => p.name);
@@ -119,7 +139,7 @@ function renderSub() {
   const role = $('#sbRole');
   role.hidden = !S.role;
   role.className = `rolechip ${S.role || ''}`;
-  role.textContent = S.role === 'saboteur' ? 'PENYABOT' : 'KRU';
+  role.textContent = roleLabel(S);
 
   // 5 sistem
   $('#sbSystems').innerHTML = S.systems.map((x) => {
@@ -145,19 +165,23 @@ function renderSub() {
   const pos = seatPositions();
   pos.get(meId).y = 80;
   const teamIds = phase === 'spick' ? S.pickTeam : S.team;
+  const F = phase === 'sfin' ? S.final : null;
   $('#sbSeats').classList.toggle('crowd', s.players.length > 6);
   $('#sbSeats').innerHTML = s.players.map((p, i) => {
     const { x, y } = pos.get(p.id);
     const sus = S.suspectCount[p.id] || 0;
     const played = ['saction'].includes(phase) && S.played.includes(p.id);
-    const cls = ['seat', 'sbseat', p.gone ? 'dead' : '', p.id === S.captainId ? 'turn' : '', teamIds.includes(p.id) && ['spick', 'saction', 'sreveal'].includes(phase) ? 'team' : '', S.mates.includes(p.id) ? 'mate' : '',
+    const fin = phase === 'sfin' ? S.final : null;
+    const canFin = fin && fin.started && !fin.done && fin.pickerId === meId && p.id !== meId && !p.gone;
+    const cls = ['seat', 'sbseat', p.gone ? 'dead' : '', fin && fin.sel === p.id ? 'pickd' : '', canFin ? 'click' : '', p.id === S.captainId ? 'turn' : '', teamIds.includes(p.id) && ['spick', 'saction', 'sreveal'].includes(phase) ? 'team' : '', S.mates.includes(p.id) ? 'mate' : '',
       (isCap && phase === 'spick') || (phase === 'sdiscuss' && p.id !== meId) ? 'click' : ''].join(' ');
     const badges = [
       sus ? `<span class="b sus">🔍 ${sus}</span>` : '',
       played ? '<span class="b ok">✓ kartu</span>' : '',
       phase === 'sdiscuss' && S.ready.includes(p.id) ? '<span class="b ok">siap</span>' : '',
-      S.mates.includes(p.id) ? '<span class="b mate">rekan</span>' : '',
-      S.roles ? `<span class="b ${S.roles[p.id]}">${S.roles[p.id] === 'saboteur' ? 'penyabot' : 'kru'}</span>` : '',
+      S.mates.includes(p.id) ? `<span class="b mate">${S.dalangId === p.id ? 'rekan (Dalang)' : 'rekan'}</span>` : '',
+      S.hint.includes(p.id) ? '<span class="b mine">sinyal?</span>' : '',
+      S.roles ? `<span class="b ${S.roles[p.id]}">${S.specialsOf[p.id] ? SPECIAL_NAME[S.specialsOf[p.id]] : S.roles[p.id] === 'saboteur' ? 'penyabot' : 'kru'}</span>` : '',
       S.suspects[meId] === p.id ? '<span class="b mine">kamu tuduh</span>' : '',
     ].join('');
     return `<div class="${cls}" data-id="${p.id}" style="left:${x}%;top:${y}%;z-index:${Math.round(y)};--depth:${(0.75 + (y - 35) / 80).toFixed(2)}">
@@ -193,6 +217,12 @@ function renderSub() {
       <div>Tim: ${L.team.map(esc).join(', ')} (kapten ${esc(L.captain)})</div>
       <div>${L.sab} kartu sabotase ditemukan${L.ok ? '' : `, ${L.need} dibutuhkan`}</div>
       <div class="q">${L.sab ? 'Salah satu dari tim itu menyelipkan sabotase. Siapa?' : 'Bersih. Tapi penyabot bisa saja sedang menyamar.'}</div></div>`);
+  } else if (phase === 'sfin' && F) {
+    const crewT = F.type === 'crew';
+    setCenter(`fin-${F.type}-${F.started}-${F.pickerId}`, `<div class="cen ${crewT ? 'bad' : 'good'}"><small>${crewT ? 'Mode Darurat · Kunci Cadangan' : 'Prosedur naik · Kunci Master'}</small>
+      <b class="capname">${crewT ? 'Daya habis!' : 'Semua sistem pulih!'}</b>
+      <div>${crewT ? `Kepala Teknisi ${F.pickerId ? `<b>${sbName(F.pickerId)}</b> ` : ''}punya satu kesempatan mengunci sang Dalang.` : 'Sang Dalang menyelinap ke lemari kabel dan mencari pemegang Kunci Master.'}</div>
+      <div class="q">${crewT ? 'Salah menunjuk, dan sabotase menang.' : 'Salah memutus, dan kapal naik ke permukaan.'}</div></div>`);
   } else if (phase === 'over') setCenter('over', '');
   else setCenter(`wait-${phase}`, '<div class="cen"><small>Nautilus-9</small><b class="capname">Menyiapkan misi…</b></div>');
 
@@ -211,6 +241,13 @@ function renderSub() {
       hint = `Kamu terpilih untuk ${sysName(S.sys)}. Kerjakan tugasnya!`;
     } else if (onTeam) hint = 'Tugasmu sudah dikirim. Menunggu anggota tim lain…';
     else hint = `${names(S.team)} sedang bekerja di ${sysName(S.sys)}. Perhatikan siapa yang gelisah.`;
+  } else if (phase === 'sfin' && F) {
+    const mine = F.pickerId === meId;
+    if (!F.started) hint = 'Menyaksikan kejadian…';
+    else if (mine) {
+      hint = F.type === 'crew' ? 'Kamu memegang Kunci Cadangan. Ketuk pemain yang kamu yakini sebagai Dalang, lalu kunci dia.' : 'Kamu sang Dalang. Ketuk pemain yang kamu yakini sebagai Kepala Teknisi, lalu putus kuncinya.';
+      actions = `<button class="primary" data-act="fconfirm" ${F.sel && !F.done ? '' : 'disabled'}>${F.type === 'crew' ? 'Kunci dia!' : 'Putuskan kabelnya!'}</button>`;
+    } else hint = F.type === 'crew' ? `${F.pickerId ? sbName(F.pickerId) : 'Kepala Teknisi'} sedang memutuskan siapa Dalangnya. Gunakan chat untuk meyakinkannya.` : 'Seseorang sedang bergerak di lemari kabel… Lindungi Kepala Teknisi di chat!';
   } else if (phase === 'sreveal') hint = 'Kartu dikocok, lalu dibuka satu per satu…';
   else if (phase === 'sdiscuss') {
     hint = 'Diskusi di lobi utama. Ketuk pemain untuk menuduhnya, atau beri alibi di chat.';
@@ -346,12 +383,14 @@ $('#sbSeats').onclick = (e) => {
   if (!el || !state?.sub) return;
   if (state.phase === 'spick' && state.sub.captainId === state.you) emit({ a: 'pick', toggle: el.dataset.id });
   else if (state.phase === 'sdiscuss' && el.dataset.id !== state.you) emit({ a: 'suspect', target: el.dataset.id });
+  else if (state.phase === 'sfin') emit({ a: 'fselect', target: el.dataset.id });
 };
 $('#sbActions').onclick = (e) => {
   const b = e.target.closest('button');
   if (!b || b.disabled) return;
   if (b.dataset.act === 'send') emit({ a: 'send' });
   if (b.dataset.act === 'ready') emit({ a: 'ready' });
+  if (b.dataset.act === 'fconfirm') emit({ a: 'fconfirm' });
 };
 $('#sbRole').onclick = () => { sb.showRole = true; renderSubModal(); };
 
@@ -366,21 +405,29 @@ function renderSubModal() {
   let html = '';
   if ((s.phase === 'srole' && !sb.roleAck) || sb.showRole) {
     const sab = S.role === 'saboteur';
-    key = `role-${S.role}-${S.mates.join()}`;
+    const sp = S.special;
+    key = `role-${S.role}-${sp}-${S.mates.join()}-${S.hint.join()}`;
+    const titles = { teknisi: 'KEPALA TEKNISI', dalang: 'DALANG' };
+    const desc = {
+      teknisi: 'Kamu memegang Kunci Cadangan dan Kunci Master. Bantu kru memperbaiki kelima sistem tanpa membongkar dirimu. Kalau daya habis, Mode Darurat memberimu satu kesempatan mengunci sang Dalang: tebakan benar, kubu baik menang. Tapi kalau semua sistem pulih, sang Dalang akan mencoba memutus kuncimu.',
+      dalang: 'Kamu menanam program sabotase di kapal ini. Gagalkan misi sampai daya habis. Tapi kalau semua sistem berhasil pulih, kamu punya satu kesempatan terakhir: memutus Kunci Master milik Kepala Teknisi. Tebakan benar, kubu jahat menang. Kalau daya habis, waspadalah: Kepala Teknisi bisa mengunci dirimu.',
+      saboteur: 'Buat misi gagal tanpa ketahuan, dan lindungi rekanmu sang Dalang. Saat kamu masuk tim, kamu bisa menyabotase tugasmu diam-diam. Kamu menang kalau daya kapal habis.',
+      crew: 'Perbaiki kelima sistem inti sebelum daya habis. Pilih kru dengan hati-hati, dan cari tahu siapa penyabot lewat diskusi. Jaga Kepala Teknisi tetap aman.',
+    };
     html = `<div class="rolecard ${S.role}"><small>PERANMU</small>
       <div class="ricon">${sab ? ICON_SKULL : ICON_WRENCH}</div>
-      <h2>${sab ? 'PENYABOT' : 'KRU KAPAL'}</h2>
-      <p>${sab
-    ? 'Buat misi gagal tanpa ketahuan. Saat kamu masuk tim, kamu bisa menyelipkan kartu Sabotase di antara kartu Perbaikan. Kamu menang kalau daya kapal habis.'
-    : 'Perbaiki kelima sistem inti sebelum daya habis. Pilih kru dengan hati-hati, dan cari tahu siapa penyabot lewat diskusi.'}</p>
-      ${sab ? `<div class="mates">${S.mates.length ? `Rekan penyabotmu: <b>${S.mates.map(sbName).join(', ')}</b>` : 'Kamu bekerja sendirian.'}</div>` : ''}
+      <h2>${sp ? titles[sp] : sab ? 'PENYABOT' : 'KRU KAPAL'}</h2>
+      <small>${sab ? 'Kubu jahat' : 'Kubu baik'}</small>
+      <p>${desc[sp || (sab ? 'saboteur' : 'crew')]}</p>
+      ${sab ? `<div class="mates">${S.mates.length ? `Rekan penyabotmu: <b>${S.mates.map((id) => `${sbName(id)}${S.dalangId === id ? ' (Dalang)' : ''}`).join(', ')}</b>` : 'Kamu bekerja sendirian.'}${!sp && S.dalangId ? '' : ''}</div>` : ''}
+      ${sp === 'teknisi' && S.hint.length ? `<div class="mates">Sinyal sandi: salah satu dari <b>${S.hint.map(sbName).join(' atau ')}</b> adalah penyabot.</div>` : ''}
       <button class="primary" id="sbRoleOk">${s.phase === 'srole' ? 'Siap' : 'Tutup'}</button>
       ${s.phase === 'srole' ? '<small>Jangan perlihatkan layarmu ke pemain lain.</small>' : ''}</div>`;
   } else if (s.phase === 'over' && winSeen) {
     const crew = S.winner === 'crew';
     key = `over-${S.winner}`;
     html = `<div class="overcard ${crew ? 'crew' : 'sab'}"><h2>${crew ? 'AWAK KAPAL SELAMAT' : 'PENYABOT MENANG'}</h2><p>${esc(S.reason)}</p>
-      <div class="rolelist">${s.players.map((p, i) => `<div class="${S.roles[p.id]}">${avatar(p.color, i, false)}<b>${esc(p.name)}</b><span>${S.roles[p.id] === 'saboteur' ? 'Penyabot' : 'Kru'}</span></div>`).join('')}</div>
+      <div class="rolelist">${s.players.map((p, i) => `<div class="${S.roles[p.id]}">${avatar(p.color, i, false)}<b>${esc(p.name)}</b><span>${S.specialsOf[p.id] ? SPECIAL_NAME[S.specialsOf[p.id]] : S.roles[p.id] === 'saboteur' ? 'Penyabot' : 'Kru'}</span></div>`).join('')}</div>
       <div class="sysrow">${S.systems.map((x) => `<span class="${x.fixed ? 'fixed' : ''}" style="--c:${SYS_META[x.id].color}">${SYS_META[x.id].icon}${x.name}</span>`).join('')}</div>
       ${s.you === s.hostId ? '<button class="primary" id="sbAgain">Main lagi</button>' : '<p>Menunggu host untuk main lagi…</p>'}<button id="sbQuit">Keluar</button></div>`;
   }
@@ -407,5 +454,5 @@ function renderSubModal() {
 setInterval(() => {
   if ($('#sub').hidden) return;
   const left = deadline ? Math.ceil((deadline - Date.now()) / 1000) : 0;
-  $('#sbTimer').textContent = state?.sub && left > 0 && ['spick', 'saction', 'sdiscuss', 'srole'].includes(state.phase) ? `⏱ ${left}` : '';
+  $('#sbTimer').textContent = state?.sub && left > 0 && ['spick', 'saction', 'sdiscuss', 'srole', 'sfin'].includes(state.phase) ? `⏱ ${left}` : '';
 }, 250);

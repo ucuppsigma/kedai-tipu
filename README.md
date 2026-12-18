@@ -80,3 +80,11 @@ Pilih tile **Sabotase Kapal Selam** di menu awal (4-10 pemain, kode room sama se
 Boss blackjack memakai gambar kartu remi dari `public/cards/bj_*.jpg` (A/K/Q/J hanya tersedia untuk Spade, sisanya digambar lewat CSS).
 
 Gambar ruangan ada di `public/scenes/` (dibuat lewat skrip, titik klik ada di `meta.js`).
+
+### Peran khusus Kapal Selam (bisa dimatikan host)
+
+- **Kepala Teknisi** (kubu baik): pemegang Kunci Cadangan dan Kunci Master. Mendapat sinyal sandi: dua nama, salah satunya penyabot.
+- **Dalang** (kubu jahat): penanam program sabotase. Penyabot lain mengetahui siapa Dalangnya.
+- **Daya habis (kubu baik hampir kalah):** Mode Darurat. Kepala Teknisi punya satu kesempatan mengunci sang Dalang. Tebakan benar: kubu baik menang. Salah atau waktu habis: kubu jahat menang.
+- **Semua sistem pulih (kubu jahat hampir kalah):** sang Dalang punya satu kesempatan memutus Kunci Master milik Kepala Teknisi. Tebakan benar: kubu jahat menang. Salah atau waktu habis: kubu baik menang.
+- Cutscene baru: Mode Darurat, Naik ke permukaan, kemenangan lewat Kunci Cadangan, dan kemenangan lewat kabel Kunci Master.

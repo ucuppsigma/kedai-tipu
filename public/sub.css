@@ -276,3 +276,8 @@ body.sub-mode #alarmlamp.on { animation: alarmlamp .5s 6; border-bottom-color: #
 .fxp.sonar i:nth-child(2) { top: calc(-30px * var(--u)); animation-delay: .1s; } .fxp.sonar i:nth-child(3) { top: calc(22px * var(--u)); animation-delay: .2s; } .fxp.sonar i:nth-child(4) { top: calc(-6px * var(--u)); width: calc(30px * var(--u)); }
 @keyframes noise { 50% { translate: 18px 0; opacity: .1; } }
 @media (max-width: 900px) { .scnbanner { font-size: 12px; padding: 4px 10px; } .scnarrow { width: 38px; height: 56px; } .scnhint.l { left: 52px; } .scnhint.r { right: 52px; } }
+
+.seat.pickd .sprite svg { filter: drop-shadow(0 0 16px #ffd860); }
+.seat.pickd .tag { background: #c8941a; color: #1a1200; }
+
+#sbTable, #sbFelt { pointer-events: none; }

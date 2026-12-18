@@ -12,7 +12,7 @@ const SYSTEMS = [
   { id: 'hull', name: 'Lambung', crew: 3, need: 2 },
 ];
 const DEFAULTS = {
-  maxPlayers: 10, saboteurs: 0, power: 100, cost: 10, failCost: 10, pickTime: 60, actTime: 45, talkTime: 75,
+  maxPlayers: 10, saboteurs: 0, power: 100, cost: 10, failCost: 10, pickTime: 60, actTime: 45, talkTime: 75, specials: 1, finalTime: 45,
 };
 const MIN_PLAYERS = 4;
 
@@ -68,6 +68,16 @@ module.exports = function init({ io, shuffle, clamp, setTimer, clearTimer, byId,
       chat: S.chat,
       role: r.phase === 'sintro' ? null : me.role,
       mates: me.role === 'saboteur' && r.phase !== 'sintro' ? r.players.filter((p) => p.role === 'saboteur' && p.id !== me.id).map((p) => p.id) : [],
+      special: r.phase === 'sintro' ? null : me.special || null,
+      dalangId: me.role === 'saboteur' && r.phase !== 'sintro' ? S.dalangId : null,
+      hint: me.special === 'teknisi' && r.phase !== 'sintro' ? S.hint : [],
+      specials: !!r.settings.specials,
+      how: S.how,
+      final: S.final ? {
+        type: S.final.type, pickerId: S.final.type === 'crew' || S.final.done || me.id === S.final.pickerId ? S.final.pickerId : null, started: S.final.started, done: S.final.done,
+        sel: me.id === S.final.pickerId || S.final.done ? S.final.sel : null, correct: S.final.correct,
+      } : null,
+      specialsOf: revealed ? Object.fromEntries(r.players.map((p) => [p.id, p.special || null])) : null,
       winner: S.winner,
       reason: S.reason,
       roles: revealed ? Object.fromEntries(r.players.map((p) => [p.id, p.role])) : null,
@@ -84,9 +94,24 @@ module.exports = function init({ io, shuffle, clamp, setTimer, clearTimer, byId,
     for (const p of r.players) {
       p.role = ids.slice(0, want).includes(p.id) ? 'saboteur' : 'crew';
       p.gone = false;
+      p.special = null;
+    }
+    // peran khusus: Kepala Teknisi (kubu baik) dan Dalang (kubu jahat)
+    let hint = [];
+    if (s.specials) {
+      const sabs = r.players.filter((p) => p.role === 'saboteur');
+      const crews = r.players.filter((p) => p.role === 'crew');
+      const dalang = sabs[crypto.randomInt(sabs.length)];
+      const tek = crews[crypto.randomInt(crews.length)];
+      dalang.special = 'dalang';
+      tek.special = 'teknisi';
+      const others = shuffle(crews.filter((p) => p !== tek));
+      // sinyal sandi: salah satu dari dua nama ini adalah penyabot
+      hint = shuffle([sabs[crypto.randomInt(sabs.length)].id, others[0].id]);
     }
     r.sub = {
       mission: 0, power: s.power, fixed: {}, captainId: null, pickSys: null, pickTeam: [], sys: null, team: [], plays: {},
+      hint, final: null, how: null, dalangId: r.players.find((p) => p.special === 'dalang')?.id || null, teknisiId: r.players.find((p) => p.special === 'teknisi')?.id || null,
       rev: null, history: [], chat: [], chatN: 0, ready: new Set(), suspects: {}, skips: new Set(), winner: null, reason: '',
     };
     r.log = [];
@@ -103,9 +128,84 @@ module.exports = function init({ io, shuffle, clamp, setTimer, clearTimer, byId,
     sync(r);
   }
 
+  // ---------- ronde penentu ----------
+  // 'crew': daya habis -> Kepala Teknisi memakai Kunci Cadangan untuk menunjuk Dalang.
+  // 'evil': semua sistem pulih -> Dalang mencoba memutus Kunci Master milik Kepala Teknisi.
+  function finalPicker(r, type) {
+    const S = r.sub;
+    if (type === 'crew') {
+      const t = byId(r, S.teknisiId);
+      return t && !t.gone ? t : null;
+    }
+    const d = byId(r, S.dalangId);
+    return d && !d.gone ? d : active(r).find((p) => p.role === 'saboteur') || null;
+  }
+  function toFinal(r, type) {
+    const S = r.sub;
+    const pk = finalPicker(r, type);
+    if (!pk) {
+      return type === 'crew'
+        ? end(r, 'saboteur', 'Daya habis dan Kepala Teknisi sudah tidak ada di kapal. Tak ada yang memegang Kunci Cadangan.', 'power')
+        : end(r, 'crew', 'Semua sistem pulih dan tak ada penyabot tersisa untuk menggagalkan kapal naik.', 'repair');
+    }
+    S.final = { type, pickerId: pk.id, sel: null, started: false, done: false, correct: null };
+    S.skips = new Set();
+    r.phase = 'sfin';
+    say(r, type === 'crew'
+      ? 'Daya habis! Mode Darurat menyala. Kepala Teknisi memegang Kunci Cadangan dan punya satu kesempatan mengunci Dalang.'
+      : 'Semua sistem pulih! Tapi sang Dalang menyelinap ke lemari kabel: satu kesempatan memutus Kunci Master milik Kepala Teknisi.', 'bad');
+    setTimer(r, 60, () => startFinal(r));
+    sync(r);
+  }
+  function startFinal(r) {
+    const S = r.sub;
+    if (r.phase !== 'sfin' || S.final.started) return;
+    S.final.started = true;
+    const pk = byId(r, S.final.pickerId);
+    setTimer(r, pk.connected ? r.settings.finalTime : 3, () => resolveFinal(r));
+    sync(r);
+  }
+  function finalSelect(r, me, d) {
+    const F = r.sub.final;
+    if (r.phase !== 'sfin' || !F || !F.started || F.done || F.pickerId !== me.id) return;
+    const t = byId(r, d?.target);
+    if (!t || t.gone || t.id === me.id) return;
+    F.sel = t.id;
+    sync(r);
+  }
+  function finalConfirm(r, me) {
+    const F = r.sub.final;
+    if (r.phase !== 'sfin' || !F || !F.started || F.done || F.pickerId !== me.id || !F.sel) return;
+    resolveFinal(r);
+  }
+  function resolveFinal(r) {
+    const S = r.sub;
+    const F = S.final;
+    if (r.phase !== 'sfin' || F.done) return;
+    F.done = true;
+    const t = F.sel ? byId(r, F.sel) : null;
+    if (F.type === 'crew') {
+      F.correct = !!t && t.id === S.dalangId;
+      if (F.correct) return end(r, 'crew', `Daya habis, tetapi Kepala Teknisi memakai Kunci Cadangan dan mengunci ${t.name}, sang Dalang. Program sabotase berhenti dan daya cadangan menyala.`, 'key');
+      return end(r, 'saboteur', t
+        ? `Daya habis dan Kunci Cadangan mengunci ${t.name}, yang bukan Dalang. Program sabotase terus berjalan.`
+        : 'Daya habis dan Kepala Teknisi tidak sempat memakai Kunci Cadangan.', 'power');
+    }
+    F.correct = !!t && t.id === S.teknisiId;
+    if (F.correct) return end(r, 'saboteur', `Semua sistem pulih, tetapi sang Dalang memutus Kunci Master milik ${t.name}, Kepala Teknisi. Kapal tak bisa naik.`, 'cut');
+    return end(r, 'crew', t
+      ? `Sang Dalang memutus kabel milik ${t.name}, tapi ia bukan Kepala Teknisi. Kunci Master selamat dan kapal naik ke permukaan.`
+      : 'Sang Dalang tidak sempat bertindak. Kapal naik ke permukaan.', 'repair');
+  }
+
   function skip(r, me) {
     const S = r.sub;
     if (!S) return;
+    if (r.phase === 'sfin' && !S.final.started) {
+      S.skips.add(me.id);
+      if (live(r).every((p) => S.skips.has(p.id))) { clearTimer(r); startFinal(r); }
+      return;
+    }
     if (r.phase !== 'sintro' && r.phase !== 'srole') return;
     S.skips.add(me.id);
     if (live(r).every((p) => S.skips.has(p.id))) {
@@ -239,8 +339,15 @@ module.exports = function init({ io, shuffle, clamp, setTimer, clearTimer, byId,
     say(r, R.ok
       ? `${sys.name} berhasil diperbaiki (${R.sab} kartu sabotase${R.sab ? `, kurang dari ${R.need} yang dibutuhkan` : ''}).`
       : `Misi ${sys.name} GAGAL: ${R.sab} kartu sabotase terselip di tumpukan!`, R.ok ? 'sys' : 'bad');
-    if (SYSTEMS.every((x) => S.fixed[x.id])) return end(r, 'crew', 'Kelima sistem inti berhasil diperbaiki sebelum daya habis.');
-    if (S.power <= 0) return end(r, 'saboteur', 'Daya kapal habis sebelum semua sistem pulih.');
+    const spec = r.settings.specials;
+    if (SYSTEMS.every((x) => S.fixed[x.id])) {
+      if (spec) return toFinal(r, 'evil');
+      return end(r, 'crew', 'Kelima sistem inti berhasil diperbaiki sebelum daya habis.', 'repair');
+    }
+    if (S.power <= 0) {
+      if (spec) return toFinal(r, 'crew');
+      return end(r, 'saboteur', 'Daya kapal habis sebelum semua sistem pulih.', 'power');
+    }
     toTalk(r);
   }
 
@@ -255,7 +362,7 @@ module.exports = function init({ io, shuffle, clamp, setTimer, clearTimer, byId,
   }
 
   function chat(r, me, d) {
-    if (!['spick', 'saction', 'sreveal', 'sdiscuss'].includes(r.phase)) return;
+    if (!['spick', 'saction', 'sreveal', 'sdiscuss', 'sfin'].includes(r.phase)) return;
     const text = String(d?.text || '').replace(/\s+/g, ' ').trim().slice(0, 140);
     const now = Date.now();
     if (!text || now - (me.lastChat || 0) < 500) return;
@@ -288,11 +395,12 @@ module.exports = function init({ io, shuffle, clamp, setTimer, clearTimer, byId,
     } else sync(r);
   }
 
-  function end(r, winner, reason) {
+  function end(r, winner, reason, how) {
     clearTimer(r);
     const S = r.sub;
     S.winner = winner;
     S.reason = reason;
+    S.how = how || (winner === 'crew' ? 'repair' : 'power');
     r.phase = 'over';
     say(r, winner === 'crew' ? 'Awak kapal selamat!' : 'Para penyabot menang.');
     fx(r, 'subend', { winner });
@@ -310,6 +418,10 @@ module.exports = function init({ io, shuffle, clamp, setTimer, clearTimer, byId,
     if (!act.length) return;
     if (!sabAlive(r)) return end(r, 'crew', 'Semua penyabot meninggalkan kapal.');
     if (act.length < 3) return end(r, 'saboteur', 'Awak kapal terlalu sedikit untuk melanjutkan misi.');
+    if (r.phase === 'sfin' && !S.final.done && S.final.pickerId === p.id) {
+      const nx = finalPicker(r, S.final.type);
+      if (nx) { S.final.pickerId = nx.id; S.final.sel = null; } else return resolveFinal(r);
+    }
     if (r.phase === 'spick' && S.captainId === p.id) return autoPick(r);
     if (r.phase === 'saction' && S.team.includes(p.id)) {
       S.plays[p.id] = S.plays[p.id] || 'ok';
@@ -328,6 +440,8 @@ module.exports = function init({ io, shuffle, clamp, setTimer, clearTimer, byId,
     s.pickTime = clamp(d.pickTime, 15, 180, s.pickTime);
     s.actTime = clamp(d.actTime, 15, 120, s.actTime);
     s.talkTime = clamp(d.talkTime, 20, 300, s.talkTime);
+    s.specials = d.specials === undefined ? s.specials : (+d.specials ? 1 : 0);
+    s.finalTime = clamp(d.finalTime, 15, 120, s.finalTime);
   }
 
   function act(r, me, d) {
@@ -338,6 +452,8 @@ module.exports = function init({ io, shuffle, clamp, setTimer, clearTimer, byId,
     else if (d.a === 'chat') chat(r, me, d);
     else if (d.a === 'suspect') suspect(r, me, d);
     else if (d.a === 'ready') ready(r, me);
+    else if (d.a === 'fselect') finalSelect(r, me, d);
+    else if (d.a === 'fconfirm') finalConfirm(r, me);
   }
 
   return { view, start, skip, act, remove, settings, DEFAULTS, MIN_PLAYERS };
