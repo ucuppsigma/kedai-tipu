@@ -59,3 +59,24 @@ Kalau tinggal satu pemain hidup dan "Boss fight" aktif di pengaturan host, barte
 
 ## Penonton
 Pemain yang sudah tersingkir bisa melihat tangan semua pemain yang masih hidup (juga kartu ekstra di Mode Ilegal), dan melihat kartu apa yang sedang dipilih pemain yang gilirannya sebelum dilempar. Pemain yang masih hidup tidak menerima data ini.
+
+
+## Game 2: Sabotase Kapal Selam
+
+Pilih tile **Sabotase Kapal Selam** di menu awal (4-10 pemain, kode room sama seperti Kedai Tipu).
+
+- Kru memperbaiki 5 sistem inti: Oksigen, Sonar, Kemudi, Reaktor, Lambung, sebelum daya kapal habis.
+- 1-2 pemain diam-diam jadi penyabot (otomatis 1 untuk 4-6 pemain, 2 untuk 7+; bisa diatur host). Penyabot saling kenal.
+- Kapten bergilir sesuai urutan pemain. Kapten memilih 1 sistem rusak dan 2-3 kru (boleh dirinya sendiri).
+- Kru terpilih masuk ke ruangan kapal yang rusak (panorama lebar: Oksigen, Sonar, Kemudi, Reaktor, Lambung). Geser kiri-kanan dengan seret, tombol ◀ ▶, atau panah keyboard, lalu cari titik yang berkilau emas dan ketuk untuk membuka tugasnya. Benda lain di ruangan hanya hiasan. Penyabot juga melihat satu titik merah untuk sabotase.
+- Tugas yang dikerjakan adalah mini-game sungguhan sesuai sistemnya: Oksigen (timing tekanan), Sonar (ketuk sinyal radar), Kemudi (hafalkan pola kompas), Reaktor (sambung kabel), Lambung (tambal kebocoran).
+- Penyabot melihat tombol rahasia "Sabotase diam-diam" selama mengerjakan tugasnya. Hasil tiap anggota (Perbaikan atau Sabotase) dimasukkan ke tumpukan, dikocok, lalu dibuka satu per satu tanpa memperlihatkan siapa pemiliknya.
+- Tugas yang tidak selesai saat waktu habis dihitung sebagai Perbaikan.
+- Reaktor dan Lambung butuh 2 kartu sabotase agar gagal (hanya jika masih ada 2 penyabot). Sistem lain cukup 1.
+- Daya: -10 tiap misi, tambahan -10 jika gagal (bisa diatur). Kru menang bila 5 sistem pulih; penyabot menang bila daya 0.
+- Setelah tiap misi ada diskusi di lobi kapal: chat, alibi, dan tuduhan (ketuk pemain). Lalu kapten pindah ke pemain berikutnya.
+- Kode: `sub.js` (server), `public/sub.js` + `public/sub.css` (klien).
+
+Boss blackjack memakai gambar kartu remi dari `public/cards/bj_*.jpg` (A/K/Q/J hanya tersedia untuk Spade, sisanya digambar lewat CSS).
+
+Gambar ruangan ada di `public/scenes/` (dibuat lewat skrip, titik klik ada di `meta.js`).

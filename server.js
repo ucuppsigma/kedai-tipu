@@ -100,6 +100,7 @@ function mustAccuse(r) {
 }
 
 function view(r, me) {
+  if (r.game === 'sub') return subGame.view(r, me);
   return {
     code: r.code,
     phase: r.phase,
@@ -609,6 +610,14 @@ function endGame(r) {
 
 function removePlayer(r, p) {
   const inGame = !['lobby', 'over'].includes(r.phase);
+  if (inGame && r.game === 'sub') {
+    subGame.remove(r, p);
+    if (!r.players.some((q) => !q.gone)) {
+      clearTimer(r);
+      rooms.delete(r.code);
+    } else sync(r);
+    return;
+  }
   if (inGame) {
     // keluar di tengah game = tersingkir, ronde diulang
     const wasAlive = p.alive;
@@ -635,6 +644,8 @@ function removePlayer(r, p) {
     rooms.delete(r.code);
   } else sync(r);
 }
+
+const subGame = require('./sub')({ io, shuffle, clamp, setTimer, clearTimer, byId, nextAfter, sync });
 
 // ---------- koneksi ----------
 io.on('connection', (socket) => {
@@ -667,6 +678,10 @@ io.on('connection', (socket) => {
     if (room) return;
     const r = { code: newCode(), phase: 'lobby', players: [], settings: { ...DEFAULTS }, log: [], round: 0, pile: 0 };
     if (d?.mode === 'ilegal') r.settings.gameMode = 'ilegal';
+    if (d?.mode === 'sub') {
+      r.game = 'sub';
+      r.settings = { ...subGame.DEFAULTS };
+    }
     const p = makePlayer(r, d?.name);
     r.hostId = p.id;
     r.players.push(p);
@@ -700,6 +715,10 @@ io.on('connection', (socket) => {
 
   on('settings', (d) => {
     if (!isHost() || room.phase !== 'lobby' || !d) return;
+    if (room.game === 'sub') {
+      subGame.settings(room, d);
+      return sync(room);
+    }
     const s = room.settings;
     s.maxPlayers = clamp(d.maxPlayers, Math.max(2, room.players.length), 10, s.maxPlayers);
     s.handSize = clamp(d.handSize, 2, 7, s.handSize);
@@ -724,10 +743,16 @@ io.on('connection', (socket) => {
     sync(room);
   });
   on('start', () => {
-    if (!isHost() || room.phase !== 'lobby' || room.players.length < 2) return;
+    if (!isHost() || room.phase !== 'lobby') return;
+    if (room.game === 'sub') {
+      if (room.players.length >= subGame.MIN_PLAYERS) subGame.start(room);
+      return;
+    }
+    if (room.players.length < 2) return;
     startGame(room);
   });
   on('skip', () => {
+    if (room.game === 'sub') return subGame.skip(room, me);
     if (room.phase === 'bossintro') {
       if (room.boss?.playerId === me.id) bossRound(room);
       return;
@@ -736,6 +761,7 @@ io.on('connection', (socket) => {
     room.skips.add(me.id);
     if (room.players.every((p) => !p.connected || room.skips.has(p.id))) startRound(room, true);
   });
+  on('sub', (d) => room.game === 'sub' && subGame.act(room, me, d));
   on('shuffle', () => room.shufflerId === me.id && deal(room));
   on('play', (d) => play(room, me, d?.ids));
   on('skill', (d) => useSkill(room, me, d));
@@ -757,6 +783,7 @@ io.on('connection', (socket) => {
     room.log = [];
     room.boss = null;
     room.bossResult = null;
+    room.sub = null;
     sync(room);
   });
   on('leave', () => {
