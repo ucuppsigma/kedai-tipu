@@ -66,6 +66,7 @@ document.querySelectorAll('.leave').forEach((b) => {
 
 function show(id) {
   document.querySelectorAll('.screen').forEach((s) => { s.hidden = s.id !== id; });
+  if (id !== 'sub') $('#sbOverlay').hidden = true;
 }
 
 // ---------- lobby ----------
@@ -80,6 +81,9 @@ $('#settings').onchange = () => {
 
 function renderLobby() {
   const host = state.you === state.hostId;
+  if (state.game === 'sub') return renderSubLobby(host);
+  $('#settings').hidden = false;
+  $('#subsettings').hidden = true;
   $('#roomcode').textContent = state.code;
   $('#people').innerHTML = state.players.map((p, i) => `<li>${avatar(p.color, i)}<span>${esc(p.name)}${p.id === state.hostId ? ' (host)' : ''}${p.connected ? '' : ' (putus)'}</span></li>`).join('');
   const s = state.settings;
@@ -315,7 +319,7 @@ const BOSS_LOSE = [
   () => 'Bartender tersenyum tipis dan menarik koper itu kembali ke sisinya. "Sudah kubilang, kedai ini tidak pernah kalah."',
   (n, fee, w) => `${w} berjalan keluar menembus hujan, tanpa koper dan tanpa sepatah kata. Pintu Kedai Tipu menutup di belakangnya.`,
 ];
-const storyWho = () => state.players.find((p) => p.id === (state.boss?.playerId || state.winnerId))?.name || 'Seseorang';
+const storyWho = () => (state.game === 'sub' ? subWho() : state.players.find((p) => p.id === (state.boss?.playerId || state.winnerId))?.name || 'Seseorang');
 let winSeen = false;
 let story = null;
 
@@ -326,6 +330,9 @@ function startStory(kind = 'intro') {
     intro: ilg ? [SLIDES_ILG, 'ilg'] : [SLIDES, ''],
     win: ilg ? [WIN_SLIDES_ILG, 'winilg'] : [WIN_SLIDES, 'win'],
     bossintro: [BOSS_INTRO, 'boss'],
+    subintro: [SUB_INTRO, 'sub'],
+    subcrew: [SUB_CREW, 'subcrew'],
+    subsab: [SUB_SAB, 'subsab'],
     bosswin: [BOSS_WIN, 'bosswin'],
     bosslose: [BOSS_LOSE, 'bosslose'],
   }[kind];
@@ -349,6 +356,7 @@ function showSlide() {
   img.classList.add('show');
   if (story.idx === 0 && story.kind === 'intro') tone(story.pre ? 'knock' : 'thunder');
   if (story.idx === 0 && story.kind === 'bossintro') tone('s_curse');
+  if (story.idx === 0 && story.kind === 'subintro') tone('sonar');
   story.full = story.slides[story.idx](state.players.length, state.settings.prize, story.kind === 'intro' ? '' : storyWho());
   story.typing = true;
   let pos = 0;
@@ -375,16 +383,17 @@ function endStory() {
   if (!story || story.done) return;
   stopTimers();
   story.done = true;
-  if (['win', 'bosswin', 'bosslose'].includes(story.kind)) {
+  if (['win', 'bosswin', 'bosslose', 'subcrew', 'subsab'].includes(story.kind)) {
     winSeen = true;
     hideStory();
     modalKey = '';
-    renderModal();
+    if (state.game === 'sub') renderSub();
+    else renderModal();
     return;
   }
   $('#stWait').textContent = story.kind === 'bossintro' ? 'Bartender menyiapkan kartu…' : 'Menunggu pemain lain…';
   $('#stWait').hidden = false;
-  if (story.kind === 'intro' || state.boss?.playerId === state.you) socket.emit('skip');
+  if (story.kind === 'intro' || story.kind === 'subintro' || state.boss?.playerId === state.you) socket.emit('skip');
 }
 function hideStory() {
   stopTimers();
@@ -400,11 +409,20 @@ $('#stSkip').onclick = (e) => {
 socket.on('state', (s) => {
   state = s;
   if (s.phase !== 'over') winSeen = false;
+  document.body.classList.toggle('sub-mode', s.game === 'sub');
   if (s.phase === 'intro') startStory('intro');
+  else if (s.phase === 'sintro') startStory('subintro');
   else if (s.phase === 'bossintro') startStory('bossintro');
-  else if (s.phase === 'over' && !winSeen) startStory(s.bossResult === 'win' ? 'bosswin' : s.bossResult === 'lose' ? 'bosslose' : 'win');
+  else if (s.phase === 'over' && !winSeen) startStory(s.game === 'sub' ? (s.sub.winner === 'crew' ? 'subcrew' : 'subsab') : s.bossResult === 'win' ? 'bosswin' : s.bossResult === 'lose' ? 'bosslose' : 'win');
   else hideStory();
   deadline = s.msLeft ? Date.now() + s.msLeft : 0;
+  if (s.game === 'sub') {
+    $('#skills').hidden = true;
+    $('#extras').hidden = true;
+    $('#overlay').hidden = true;
+    if (s.phase === 'lobby') { show('lobby'); renderLobby(); } else { show('sub'); renderSub(); }
+    return;
+  }
   if (s.phase === 'lobby') {
     show('lobby');
     renderLobby();
@@ -426,6 +444,7 @@ socket.on('state', (s) => {
 });
 // suara dor/klik diputar bersamaan dengan animasi pistol
 socket.on('fx', (e) => {
+  if (e.type.startsWith('sub')) return subFx(e);
   if (e.type === 'skill') return skillEffect(e);
   if (e.type === 'extra') return extraEffect(e);
   if (e.type === 'bjresult') return bossFlash(e.result);
@@ -617,7 +636,10 @@ function renderSpy() {
 const SUIT = { S: '♠', H: '♥', D: '♦', C: '♣' };
 let bossSeen = { round: 0, p: 0, d: 0, hidden: true };
 $('#bsKeeper').innerHTML = avatar('#3b3b46', 0, false, true);
-const pcard = (c) => (c
+const BJ_IMG = new Set(['S', 'H', 'D', 'C'].flatMap((st) => ['2', '3', '4', '5', '6', '7', '8', '9', '10'].map((k) => k + st)).concat(['AS', 'KS', 'QS', 'JS']));
+const pcard = (c) => (c && BJ_IMG.has(c.k + c.s)
+  ? `<div class="pc img"><img src="cards/bj_${c.k}${c.s}.jpg" alt="${c.k}${SUIT[c.s]}" draggable="false"></div>`
+  : c
   ? `<div class="pc${c.s === 'H' || c.s === 'D' ? ' red' : ''}"><span class="tl">${c.k}<br>${SUIT[c.s]}</span><span class="mid">${SUIT[c.s]}</span><span class="br">${c.k}<br>${SUIT[c.s]}</span></div>`
   : '<div class="pc back"></div>');
 

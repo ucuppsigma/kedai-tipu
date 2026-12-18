@@ -105,6 +105,12 @@ function tone(kind) {
     if (kind === 'x_reverse') { noise(0, 0.6, 0.4, 1200, 'bandpass'); beep(0, 300, 0.15, 0.25); beep(0.15, 600, 0.15, 0.25); beep(0.3, 300, 0.15, 0.25); beep(0.45, 700, 0.3, 0.25); }
     if (kind === 'x_skip') { beep(0, 110, 0.4, 0.6); noise(0, 0.2, 0.5, 800); beep(0.28, 880, 0.12, 0.2); beep(0.4, 1175, 0.3, 0.2); }
     if (kind === 'card') noise(0, 0.12, 0.35, 2000, 'bandpass');
+    if (kind === 'sonar') { beep(0, 1320, 1.4, 0.22); beep(0.35, 1320, 1.2, 0.1); }
+    if (kind === 'repair') { noise(0, 0.08, 0.7, 2600, 'bandpass'); beep(0, 520, 0.1, 0.25); beep(0.1, 780, 0.25, 0.2); }
+    if (kind === 'sabot') { noise(0, 0.6, 0.8, 700); beep(0, 150, 0.6, 0.45); beep(0.1, 95, 0.7, 0.4); }
+    if (kind === 'alarm') for (let i = 0; i < 4; i++) { beep(i * 0.38, 880, 0.18, 0.2); beep(i * 0.38 + 0.19, 620, 0.18, 0.2); }
+    if (kind === 'point') { beep(0, 300, 0.12, 0.25); beep(0.1, 420, 0.2, 0.2); }
+    if (kind === 'subok') [392, 523, 659, 784].forEach((f, i) => beep(i * 0.12, f, 0.35, 0.18));
     if (kind === 'win') [523, 659, 784, 1047].forEach((f, i) => beep(i * 0.15, f, 0.4));
   } catch { /* browser tanpa audio */ }
 }

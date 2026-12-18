@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Kedai Tipu</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="sub.css">
 </head>
 <body>
 <div id="bar">
@@ -12,6 +13,8 @@
   <div class="shelves" id="shelves"></div>
   <div class="lamp" style="left:25%"></div>
   <div class="lamp" style="left:75%"></div>
+  <div id="portholes"><div class="port"><i></i><i></i></div><div class="port"><i></i><i></i></div><div class="port"><i></i><i></i></div></div>
+  <div class="lamp" id="alarmlamp" style="left:50%"></div>
   <div class="floor"></div>
 </div>
 
@@ -24,6 +27,7 @@
     <div id="modes" role="radiogroup" aria-label="Mode game">
       <label class="mode"><input type="radio" name="mode" value="standar" checked><b>Standar</b><small>Gertak murni. Tanpa skill.</small></label>
       <label class="mode ilegal"><input type="radio" name="mode" value="ilegal"><b>Ilegal</b><small>Ada skill rahasia. Curang itu sah.</small></label>
+      <label class="mode subm"><input type="radio" name="mode" value="sub"><b>Sabotase Kapal Selam</b><small>Kru melawan penyabot. Perbaiki 5 sistem sebelum daya habis.</small></label>
     </div>
     <button id="create" class="primary">Buat room</button>
     <div class="or">atau</div>
@@ -71,6 +75,17 @@
         <label><input type="checkbox" value="J"> Jack</label>
         <label><input type="checkbox" value="A"> As</label>
       </div>
+    </fieldset>
+    <fieldset id="subsettings" hidden>
+      <legend>Pengaturan host (Kapal Selam)</legend>
+      <label>Maks. pemain <input type="number" data-ss="maxPlayers" min="4" max="10"></label>
+      <label>Jumlah penyabot <select data-ss="saboteurs"><option value="0">Otomatis (4-6 pemain: 1, 7+: 2)</option><option value="1">1 penyabot</option><option value="2">2 penyabot (min. 5 pemain)</option></select></label>
+      <label>Daya awal kapal <input type="number" data-ss="power" min="40" max="300"></label>
+      <label>Daya terpakai tiap misi <input type="number" data-ss="cost" min="1" max="50"></label>
+      <label>Daya hilang tambahan jika misi gagal <input type="number" data-ss="failCost" min="0" max="50"></label>
+      <label>Waktu kapten memilih (detik) <input type="number" data-ss="pickTime" min="15" max="180"></label>
+      <label>Waktu mengerjakan tugas (detik) <input type="number" data-ss="actTime" min="15" max="120"></label>
+      <label>Waktu diskusi (detik) <input type="number" data-ss="talkTime" min="20" max="300"></label>
     </fieldset>
     <button id="start" class="primary">Mulai game</button>
     <button class="leave">Keluar</button>
@@ -125,6 +140,36 @@
   <div id="bsActions"><button id="bshit" class="primary">Ambil kartu</button><button id="bsstand">Cukup</button></div>
 </section>
 
+<section id="sub" class="screen" hidden>
+  <header>
+    <span id="sbInfo"></span>
+    <button id="sbRole" class="rolechip" title="Lihat peranmu"></button>
+    <span id="sbTimer"></span>
+    <button id="sbChatBtn">Chat</button>
+    <button class="leave">Keluar</button>
+  </header>
+  <div id="sbMain">
+    <div id="sbHud">
+      <div id="sbSystems"></div>
+      <div id="sbPower"><div class="pwlabel"><b>DAYA</b><span id="pwTxt"></span></div><div class="pwbar"><i id="pwFill"></i></div><small id="pwNote"></small></div>
+    </div>
+    <div id="sbTable"><div id="sbFelt"></div></div>
+    <div id="sbSeats"></div>
+    <div id="sbCenter"></div>
+    <div id="sbBottom"><div id="sbHint"></div><div id="sbActions"></div></div>
+  </div>
+  <aside id="sbSide">
+    <div id="sbTabs"><button data-tab="chat" class="on">Diskusi</button><button data-tab="log">Log misi</button><button id="sbClose" class="x">✕</button></div>
+    <div id="sbChat"></div>
+    <div id="sbLog" hidden></div>
+    <div id="sbChips"><button data-chip="Tugasku beres, aku tidak menyabotase!">Tugasku beres</button><button data-chip="Tim itu mencurigakan.">Tim mencurigakan</button><button data-chip="Aku punya alibi kuat.">Alibi kuat</button></div>
+    <form id="sbForm"><input id="sbText" maxlength="140" placeholder="Tulis alibi atau tuduhan…" autocomplete="off"><button class="primary" type="submit">Kirim</button><button type="button" id="sbAlibi">Alibi</button></form>
+  </aside>
+  <div id="sbFlash"></div>
+</section>
+<div id="sbTask" hidden></div>
+<div id="sbOverlay" hidden><div id="sbModal"></div></div>
+
 <div id="skills" hidden></div>
 <div id="extras" hidden></div>
 <div id="skillmodal" hidden></div>
@@ -137,5 +182,9 @@
 <script src="/socket.io/socket.io.js"></script>
 <script src="art.js"></script>
 <script src="client.js"></script>
+<script src="sub.js"></script>
+<script src="tasks.js"></script>
+<script src="scenes/meta.js"></script>
+<script src="scene.js"></script>
 </body>
 </html>
