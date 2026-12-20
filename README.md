@@ -88,3 +88,19 @@ Gambar ruangan ada di `public/scenes/` (dibuat lewat skrip, titik klik ada di `m
 - **Daya habis (kubu baik hampir kalah):** Mode Darurat. Kepala Teknisi punya satu kesempatan mengunci sang Dalang. Tebakan benar: kubu baik menang. Salah atau waktu habis: kubu jahat menang.
 - **Semua sistem pulih (kubu jahat hampir kalah):** sang Dalang punya satu kesempatan memutus Kunci Master milik Kepala Teknisi. Tebakan benar: kubu jahat menang. Salah atau waktu habis: kubu baik menang.
 - Cutscene baru: Mode Darurat, Naik ke permukaan, kemenangan lewat Kunci Cadangan, dan kemenangan lewat kabel Kunci Master.
+
+
+## Wanderland (game ke-4 di menu)
+
+Board game petualangan online 4-8 pemain (UI bahasa Inggris sesuai spesifikasi). Dibangun di stack project ini
+(Node + Express + Socket.IO + JS biasa), bukan React/Firebase seperti di prompt asli, supaya satu server melayani semua game.
+
+- `wander/config.js` angka game (ekonomi, item, misi, event) terpisah dari mekanik.
+- `wander/board.js` papan sebagai graph terarah: 84 tile, id unik, `next`, 6 wilayah, jalur aman/ekonomi/eksplorasi, shortcut, slide.
+- `wander/engine.js` giliran, gerak, persimpangan, ekonomi, properti/bisnis, trade, timer, reconnect. `tiles.js` (12 tipe tile), `items.js`, `events.js`, `missions.js`, `minigames.js`, `scoring.js`.
+- Klien: `public/wander.js` (lobi, papan SVG geser/zoom, HUD), `wander-ui.js` (panel & dialog), `wander-mini.js` (minigame & hasil), `wander.css`.
+- Server-authoritative: dadu, gerak, semua transaksi (dicatat di transaction history), Stars, hadiah minigame, skor akhir. Setiap aksi giliran membawa `seq`, aksi ganda/basi ditolak.
+- Aturan penting: Coins tidak pernah negatif dan tidak ada eliminasi (biaya operasional bisnis dipotong dari pendapatan, bayar visitor fee maksimal sebesar saldo). Bonus Start 150 hanya saat benar-benar melangkah ke Start. Shield menahan efek negatif dari item, Chaos, Slide dan pajak, bukan visitor fee.
+- Tes otomatis: `WL_TEST=1` mengaktifkan aksi `dbg` untuk memicu minigame (hanya untuk tes, jangan diaktifkan di produksi).
+
+Batasan jujur: skor Platform Panic dihitung ulang server dari input yang dikirim klien (ada validasi waktu, tapi bot yang sempurna tetap mungkin); Quick Reaction memakai waktu terima di server sehingga latensi ikut berpengaruh; room disimpan di memori (satu instance, restart server menghapus room); tidak ada karakter animasi frame-by-frame (pion statis dengan animasi gerak); aset visual semuanya digambar dengan kode.

@@ -9,6 +9,11 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 app.use(express.static(path.join(__dirname, 'public')));
+app.get('/wander/board.json', (req, res) => {
+  const b = require('./wander/board');
+  const c = require('./wander/config');
+  res.json({ tiles: b.list, start: b.start, world: b.world, regions: c.REGIONS, props: c.PROPS, bizKinds: c.BIZ_KINDS, items: c.ITEMS, chars: c.CHARS, worldEvents: c.WORLD_EVENTS, cfg: c.CFG });
+});
 
 const SPEED = Number(process.env.SPEED || 1); // dipakai tes otomatis
 const rooms = new Map();
@@ -101,6 +106,7 @@ function mustAccuse(r) {
 
 function view(r, me) {
   if (r.game === 'sub') return subGame.view(r, me);
+  if (r.game === 'wander') return wander.view(r, me);
   return {
     code: r.code,
     phase: r.phase,
@@ -610,6 +616,16 @@ function endGame(r) {
 
 function removePlayer(r, p) {
   const inGame = !['lobby', 'over'].includes(r.phase);
+  if (r.game === 'wander' && (inGame || r.phase === 'over')) {
+    wander.remove(r, p);
+    p.connected = false; p.socketId = null;
+    if (r.hostId === p.id) r.hostId = r.players.find((q) => !q.gone)?.id;
+    if (!r.players.some((q) => !q.gone)) {
+      clearTimer(r);
+      rooms.delete(r.code);
+    } else sync(r);
+    return;
+  }
   if (inGame && r.game === 'sub') {
     subGame.remove(r, p);
     if (!r.players.some((q) => !q.gone)) {
@@ -646,6 +662,7 @@ function removePlayer(r, p) {
 }
 
 const subGame = require('./sub')({ io, shuffle, clamp, setTimer, clearTimer, byId, nextAfter, sync });
+const wander = require('./wander/engine')({ io, shuffle, clamp, setTimer, clearTimer, byId, sync, speed: SPEED });
 
 // ---------- koneksi ----------
 io.on('connection', (socket) => {
@@ -682,7 +699,12 @@ io.on('connection', (socket) => {
       r.game = 'sub';
       r.settings = { ...subGame.DEFAULTS };
     }
+    if (d?.mode === 'wander') {
+      r.game = 'wander';
+      r.settings = { ...wander.DEFAULTS, public: !!d.public };
+    }
     const p = makePlayer(r, d?.name);
+    if (r.game === 'wander') wander.lobbyJoin(r, p);
     r.hostId = p.id;
     r.players.push(p);
     rooms.set(r.code, r);
@@ -696,8 +718,14 @@ io.on('connection', (socket) => {
     if (r.phase !== 'lobby') return fail(cb, 'Game di room ini sudah mulai.');
     if (r.players.length >= r.settings.maxPlayers) return fail(cb, 'Room sudah penuh.');
     const p = makePlayer(r, d?.name);
+    if (r.game === 'wander') wander.lobbyJoin(r, p);
     r.players.push(p);
     attach(r, p, cb);
+  });
+
+  socket.on('rooms', (d, cb) => {
+    if (typeof cb !== 'function') return;
+    cb([...rooms.values()].filter((r) => r.game === 'wander' && r.settings.public && r.phase === 'lobby' && r.players.length < r.settings.maxPlayers).slice(0, 20).map((r) => ({ code: r.code, host: r.players.find((q) => q.id === r.hostId)?.name, n: r.players.length, max: r.settings.maxPlayers, rounds: r.settings.rounds })));
   });
 
   socket.on('resume', (d, cb) => {
@@ -717,6 +745,10 @@ io.on('connection', (socket) => {
     if (!isHost() || room.phase !== 'lobby' || !d) return;
     if (room.game === 'sub') {
       subGame.settings(room, d);
+      return sync(room);
+    }
+    if (room.game === 'wander') {
+      wander.settings(room, d);
       return sync(room);
     }
     const s = room.settings;
@@ -748,6 +780,10 @@ io.on('connection', (socket) => {
       if (room.players.length >= subGame.MIN_PLAYERS) subGame.start(room);
       return;
     }
+    if (room.game === 'wander') {
+      if (!wander.start(room)) socket.emit('werr', 'Need at least 4 players and everyone ready.');
+      return;
+    }
     if (room.players.length < 2) return;
     startGame(room);
   });
@@ -762,6 +798,7 @@ io.on('connection', (socket) => {
     if (room.players.every((p) => !p.connected || room.skips.has(p.id))) startRound(room, true);
   });
   on('sub', (d) => room.game === 'sub' && subGame.act(room, me, d));
+  on('w', (d) => room.game === 'wander' && wander.act(room, me, d));
   on('shuffle', () => room.shufflerId === me.id && deal(room));
   on('play', (d) => play(room, me, d?.ids));
   on('skill', (d) => useSkill(room, me, d));
@@ -778,6 +815,10 @@ io.on('connection', (socket) => {
   on('again', () => {
     if (!isHost() || room.phase !== 'over') return;
     room.players = room.players.filter((p) => !p.gone);
+    if (room.game === 'wander') {
+      wander.reset(room);
+      return sync(room);
+    }
     for (const p of room.players) Object.assign(p, { alive: true, hand: [], shots: 0, skills: [], extras: [], curse: false, shield: false });
     room.phase = 'lobby';
     room.log = [];
@@ -799,6 +840,10 @@ io.on('connection', (socket) => {
     p.connected = false;
     p.socketId = null;
     if (r.phase === 'lobby') p.dropTimer = setTimeout(() => removePlayer(r, p), 30000);
+    if (r.game === 'wander' && r.hostId === p.id && r.phase !== 'lobby') {
+      const nh = r.players.find((q) => !q.gone && q.connected);
+      if (nh) r.hostId = nh.id;
+    }
     if (!r.players.some((q) => q.connected)) {
       r.emptyTimer = setTimeout(() => {
         clearTimer(r);
