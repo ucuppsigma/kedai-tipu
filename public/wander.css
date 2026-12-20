@@ -1,0 +1,167 @@
+/* WANDERLAND - gaya mengikuti game lain (panel kayu, bingkai emas), papan berwarna */
+body.wl-mode { background: #0b2a3a; }
+body.wl-mode #bar { display: none; }
+#wander { background: radial-gradient(ellipse at 50% 30%, #2fb4cf 0%, #1c7fa0 55%, #0e4660 100%); overflow: hidden; font-family: Georgia, 'Times New Roman', serif; color: #f6e7c8; }
+#wander button.wb { background: #3a2214; border: 2px solid #c9974c; color: #f6e7c8; border-radius: 10px; padding: 8px 14px; font-size: 14px; }
+#wander button.wb:hover:not(:disabled) { background: #4d2d1a; }
+#wander button.wb.gold { background: linear-gradient(#ffd77a, #c9974c); color: #2a1608; font-weight: bold; border-color: #ffe6a8; }
+#wander button.wb.green { background: #2b6a3a; border-color: #7be08e; }
+#wander button.wb.red { background: #8e2118; border-color: #e0604f; }
+.wlcard { background: #1d100aee; border: 3px solid #8a673a; border-radius: 14px; box-shadow: 0 12px 40px #000a; }
+.wlcard h2, .wlcard h3 { color: #ffcf73; }
+
+/* ---------- lobi ---------- */
+#wlLobby, #wlResults { position: absolute; inset: 0; overflow: auto; padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 14px; background: radial-gradient(ellipse at 50% 0%, #3ec0da55, transparent 60%); }
+.wlTitle { font-size: clamp(34px, 6vw, 56px); text-align: center; color: #ffe08a; text-shadow: 0 3px 0 #8a4a10, 0 0 28px #ffb347aa; letter-spacing: 4px; }
+.wlTitle small { display: block; font-size: 14px; letter-spacing: 1px; color: #d8f4ff; text-shadow: none; opacity: .9; }
+.wlLobGrid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 14px; width: min(1000px, 100%); }
+.wlLobGrid .wlcard { padding: 16px; }
+.wlChars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.wlChar { position: relative; text-align: center; border: 2px solid #5a4126; border-radius: 12px; padding: 8px 4px 6px; background: #2a1a10; cursor: pointer; }
+.wlChar svg { width: 64px; height: 80px; animation: wlbob 2.2s ease-in-out infinite; }
+.wlChar:nth-child(2n) svg { animation-delay: -.7s; }
+.wlChar.mine { border-color: #ffcf73; background: #4a3015; box-shadow: 0 0 18px #ffcf7366; }
+.wlChar.taken { opacity: .45; cursor: not-allowed; }
+.wlChar b { display: block; font-size: 13px; }
+.wlChar i { position: absolute; top: 3px; right: 5px; font-size: 10px; opacity: .8; font-style: normal; }
+@keyframes wlbob { 50% { transform: translateY(-6px) rotate(2deg); } }
+.wlPl { list-style: none; display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.wlPl li { display: flex; align-items: center; gap: 10px; background: #2a1a10; border: 1px solid #5a4126; border-radius: 10px; padding: 4px 10px; }
+.wlPl svg { width: 30px; height: 38px; }
+.wlPl .rd { margin-left: auto; font-size: 12px; padding: 2px 8px; border-radius: 20px; background: #44301d; }
+.wlPl .rd.on { background: #2b6a3a; color: #d8ffe0; }
+.wlSet { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.wlSet label { display: flex; flex-direction: column; font-size: 13px; gap: 3px; }
+.wlCode { font-size: 34px; letter-spacing: 8px; text-align: center; width: 100%; background: #2a1a10; border: 2px dashed #c9974c; border-radius: 10px; color: #ffe08a; padding: 4px; }
+.wlLobBtns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.wlNote { font-size: 13px; opacity: .85; line-height: 1.45; }
+
+/* ---------- papan ---------- */
+#wlGame { position: absolute; inset: 0; }
+#wlBoard { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; user-select: none; }
+#wlBoard.drag { cursor: grabbing; }
+#wlBoard .tile { cursor: pointer; }
+#wlBoard .tile .top { transition: fill .3s; }
+#wlBoard .tile.opt .ring { display: block; }
+#wlBoard .ring { display: none; animation: wlpulse 1s ease-in-out infinite; transform-origin: center; }
+@keyframes wlpulse { 50% { opacity: .35; } }
+#wlBoard .pawn { transition: transform .28s linear; }
+#wlBoard .pawn.jump { transition: transform .6s cubic-bezier(.3,.9,.3,1); }
+#wlBoard .pawn .arrow { animation: wlarrow .9s ease-in-out infinite; }
+@keyframes wlarrow { 50% { transform: translateY(-8px); } }
+#wlBoard .sparkle { animation: wlspark 1.1s ease-out forwards; }
+@keyframes wlspark { to { opacity: 0; transform: translateY(-40px) scale(1.5); } }
+#wlTop { position: absolute; top: 8px; left: 8px; right: 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; pointer-events: none; }
+#wlTop > * { pointer-events: auto; }
+.wlChip { background: #1d100aee; border: 2px solid #8a673a; border-radius: 20px; padding: 5px 12px; font-size: 14px; white-space: nowrap; }
+.wlChip.ev { border-color: #ffcf73; color: #ffe08a; }
+.wlChip.me { border-color: #7be08e; }
+#wlMenu { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+#wlMenu button { padding: 6px 10px; font-size: 13px; }
+#wlPlayers { position: absolute; left: 8px; top: 52px; width: 188px; display: flex; flex-direction: column; gap: 6px; max-height: calc(100% - 190px); overflow: auto; }
+.wlP { display: flex; gap: 8px; align-items: center; background: #1d100acc; border: 2px solid #5a4126; border-radius: 12px; padding: 4px 8px; cursor: pointer; font-size: 12px; }
+.wlP.turn { border-color: #ffcf73; background: #3a2610ee; box-shadow: 0 0 14px #ffcf7377; }
+.wlP.off { opacity: .5; }
+.wlP svg { width: 28px; height: 36px; flex: none; }
+.wlP b { display: block; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 110px; }
+.wlP span { white-space: nowrap; }
+#wlLog { position: absolute; right: 8px; bottom: 96px; width: 270px; max-height: 190px; overflow: auto; font-size: 12px; line-height: 1.35; padding: 8px 10px; background: #1d100acc; border: 2px solid #5a4126; border-radius: 12px; }
+#wlLog p { margin: 2px 0; opacity: .9; }
+#wlLog p:last-child { color: #ffe08a; opacity: 1; }
+#wlBar { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; max-width: calc(100% - 16px); background: #1d100af0; border: 3px solid #8a673a; border-radius: 16px; padding: 8px 14px; min-height: 58px; box-shadow: 0 10px 30px #000a; }
+#wlBar .msg { font-size: 15px; }
+#wlBar .prog { width: 120px; height: 6px; background: #3a2a1a; border-radius: 4px; overflow: hidden; }
+#wlBar .prog i { display: block; height: 100%; background: #ffcf73; }
+.wlRoll { font-size: 20px !important; padding: 10px 28px !important; animation: wlglow 1.4s ease-in-out infinite; }
+@keyframes wlglow { 50% { box-shadow: 0 0 22px #ffcf73; } }
+.wlItem { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; font-size: 13px; border-radius: 20px; border: 2px solid #5a4126; background: #2a1a10; cursor: pointer; color: #f6e7c8; }
+.wlItem.common { border-color: #b9b9b9; } .wlItem.rare { border-color: #5aa8ff; } .wlItem.epic { border-color: #c77dff; } .wlItem.legendary { border-color: #ffb300; box-shadow: 0 0 10px #ffb30088; }
+#wlDrawer { position: absolute; top: 52px; right: 8px; bottom: 96px; width: min(380px, calc(100% - 16px)); overflow: auto; padding: 14px; z-index: 5; }
+#wlDrawer .wlTabs { padding-right: 36px; }
+#wlDrawer .x { position: absolute; top: 8px; right: 10px; padding: 2px 9px; }
+#wlDrawer h3 { margin-bottom: 8px; }
+.wlRow { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border: 1px solid #5a4126; border-radius: 10px; margin-bottom: 6px; background: #2a1a10; font-size: 13px; flex-wrap: wrap; }
+.wlRow .grow { flex: 1; min-width: 120px; }
+.wlRow small { display: block; opacity: .75; }
+.wlSw { width: 14px; height: 14px; border-radius: 50%; display: inline-block; border: 1px solid #000; vertical-align: middle; }
+.wlBarP { height: 8px; background: #3a2a1a; border-radius: 6px; overflow: hidden; margin-top: 4px; }
+.wlBarP i { display: block; height: 100%; background: #7be08e; }
+.wlTabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 8px; }
+#wlTip { position: absolute; z-index: 6; background: #1d100af5; border: 2px solid #ffcf73; border-radius: 10px; padding: 8px 12px; font-size: 13px; pointer-events: none; max-width: 230px; }
+#wlModal, #wlMini { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: #000a; padding: 12px; overflow: auto; }
+#wlMini { background: radial-gradient(ellipse, #2a1a50f0, #0a0a20fa); z-index: 25; }
+.wlDlg { width: min(440px, 100%); padding: 18px; text-align: center; display: flex; flex-direction: column; gap: 10px; }
+.wlDlg .hd { border-radius: 10px; padding: 8px; color: #1b0f08; font-weight: bold; }
+.wlDlg .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 14px; text-align: left; }
+.wlDlg .stats div { background: #2a1a10; border-radius: 8px; padding: 5px 8px; }
+.wlDlg .btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+#wlDice { position: absolute; z-index: 15; left: 50%; top: 40%; transform: translate(-50%, -50%); pointer-events: none; text-align: center; }
+#wlDice .die { width: 110px; height: 110px; background: #fff; color: #2a1608; border-radius: 22px; font-size: 70px; font-weight: bold; line-height: 110px; box-shadow: 0 14px 30px #000a, inset 0 -6px 0 #d8d0c0; animation: wlroll .7s ease-out; }
+#wlDice .die.fin { animation: wlpop .35s ease-out; }
+#wlDice b { display: block; margin-top: 8px; font-size: 20px; color: #ffe08a; text-shadow: 0 2px 4px #000; }
+@keyframes wlroll { from { transform: rotate(-360deg) scale(.4); } }
+@keyframes wlpop { 50% { transform: scale(1.25); } }
+#wlFlash { position: absolute; inset: 0; pointer-events: none; z-index: 12; }
+.wlBanner { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); background: linear-gradient(#ffd77a, #c9974c); color: #2a1608; padding: 12px 26px; border-radius: 16px; border: 3px solid #fff3c4; font-size: 22px; font-weight: bold; text-align: center; box-shadow: 0 10px 40px #000a; animation: wlban 3.2s ease-out forwards; }
+.wlBanner small { display: block; font-size: 14px; font-weight: normal; }
+@keyframes wlban { 0% { transform: translate(-50%, -30px); opacity: 0; } 10%, 85% { transform: translate(-50%, 0); opacity: 1; } 100% { opacity: 0; } }
+.wlFloat { position: absolute; font-size: 22px; font-weight: bold; text-shadow: 0 2px 4px #000; animation: wlfloat 1.4s ease-out forwards; pointer-events: none; }
+.wlFloat.up { color: #ffe08a; } .wlFloat.dn { color: #ff8a7a; }
+@keyframes wlfloat { to { transform: translateY(-60px); opacity: 0; } }
+.wlCtl { position: absolute; right: 8px; bottom: 300px; display: flex; flex-direction: column; gap: 6px; z-index: 4; }
+.wlCtl button { width: 38px; height: 38px; padding: 0 !important; font-size: 18px; }
+
+/* ---------- minigame ---------- */
+.wlMG { width: min(720px, 100%); padding: 16px; display: flex; flex-direction: column; gap: 10px; align-items: center; text-align: center; }
+.wlCount { font-size: 90px; color: #ffe08a; text-shadow: 0 4px 0 #8a4a10; font-weight: bold; }
+.wlReact { width: 100%; height: 280px; border-radius: 18px; border: 4px solid #fff; font-size: 34px; font-weight: bold; display: flex; align-items: center; justify-content: center; background: #b3261e; color: #fff; user-select: none; cursor: pointer; }
+.wlReact.go { background: #1f9d4a; }
+.wlPads { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: min(340px, 100%); }
+.wlPad { height: 110px; border-radius: 18px; border: 4px solid #fff3; opacity: .55; cursor: pointer; transition: opacity .1s, transform .1s; }
+.wlPad.lit { opacity: 1; transform: scale(1.06); box-shadow: 0 0 30px #fff; }
+.wlArena { position: relative; width: 100%; height: 340px; border-radius: 18px; background: radial-gradient(#3a5a9a, #1a2a5a); border: 4px solid #ffcf73; overflow: hidden; touch-action: none; }
+.wlCoin { position: absolute; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff3a8, #ffc400 60%, #b87800); border: 3px solid #fff3c4; color: #7a4a00; font-weight: bold; font-size: 22px; display: flex; align-items: center; justify-content: center; cursor: pointer; animation: wlcoin .25s ease-out; }
+.wlCoin.gold { background: radial-gradient(circle at 35% 30%, #fff, #ff9ad5 60%, #b8007a); color: #fff; box-shadow: 0 0 20px #ff9ad5; width: 62px; height: 62px; margin: -31px 0 0 -31px; }
+@keyframes wlcoin { from { transform: scale(0); } }
+.wlPlat { position: relative; width: min(360px, 100%); height: 400px; background: linear-gradient(#27335e, #101a3a); border: 4px solid #ffcf73; border-radius: 16px; overflow: hidden; touch-action: none; }
+.wlPlat .lane { position: absolute; top: 0; bottom: 0; width: 33.33%; border-right: 2px dashed #ffffff22; }
+.wlPlat .obs { position: absolute; width: 33.33%; height: 34px; display: flex; align-items: center; justify-content: center; }
+.wlPlat .obs i { width: 70%; height: 100%; background: linear-gradient(#ff7a5a, #b3261e); border-radius: 8px; border: 2px solid #fff6; }
+.wlPlat .hero { position: absolute; bottom: 24px; width: 33.33%; height: 56px; display: flex; justify-content: center; transition: left .07s linear; }
+.wlPlat .hero svg { width: 44px; }
+.wlRank { width: 100%; display: flex; flex-direction: column; gap: 5px; }
+.wlRank div { display: flex; gap: 10px; align-items: center; background: #2a1a10; border: 1px solid #5a4126; border-radius: 10px; padding: 6px 10px; text-align: left; }
+.wlRank div.me { border-color: #ffcf73; background: #4a3015; }
+.wlRank b { width: 26px; color: #ffcf73; font-size: 18px; }
+.wlRank span.grow { flex: 1; }
+
+/* ---------- hasil ---------- */
+.wlWin { text-align: center; padding: 14px 24px; }
+.wlWin h2 { font-size: 34px; color: #ffe08a; }
+.wlBoardT { width: min(900px, 100%); border-collapse: collapse; font-size: 14px; }
+.wlBoardT th, .wlBoardT td { padding: 7px 8px; text-align: right; border-bottom: 1px solid #5a4126; }
+.wlBoardT th:first-child, .wlBoardT td:first-child, .wlBoardT th:nth-child(2), .wlBoardT td:nth-child(2) { text-align: left; }
+.wlBoardT tr.first td { color: #ffe08a; font-weight: bold; }
+.wlBoardT tr.me td { background: #4a301544; }
+.wlStatGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; width: min(900px, 100%); }
+.wlStatGrid div { background: #2a1a10; border: 1px solid #5a4126; border-radius: 10px; padding: 8px 10px; font-size: 13px; }
+.wlStatGrid b { display: block; font-size: 20px; color: #ffcf73; }
+
+@media (max-width: 860px) {
+  .wlLobGrid { grid-template-columns: 1fr; }
+  #wlPlayers { width: 52px; top: 96px; }
+  #wlPlayers .wlP { padding: 3px; justify-content: center; }
+  #wlPlayers .wlP > div, #wlPlayers .wlP > span { display: none; }
+  #wlLog { display: none; }
+  #wlBar { bottom: 6px; padding: 6px 8px; }
+  #wlDrawer { top: 96px; bottom: 80px; }
+  .wlCtl { bottom: 100px; }
+  #wlMenu button { padding: 5px 8px; font-size: 12px; }
+  .wlChar svg { width: 48px; height: 60px; }
+}
+
+.mode.wand { flex-basis: 100%; }
+.mode.wand:has(input:checked) { border-color: #7be08e; background: #12301c; }
+#wpublic { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+#wpublic button { text-align: left; padding: 6px 10px; }
+#wpublic p { opacity: .8; }

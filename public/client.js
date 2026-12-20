@@ -65,6 +65,7 @@ document.querySelectorAll('.leave').forEach((b) => {
 });
 
 function show(id) {
+  if (id === 'home') document.body.classList.remove('wl-mode', 'sub-mode');
   document.querySelectorAll('.screen').forEach((s) => { s.hidden = s.id !== id; });
   if (id !== 'sub') $('#sbOverlay').hidden = true;
 }
@@ -416,6 +417,15 @@ socket.on('state', (s) => {
   state = s;
   if (s.phase !== 'over') winSeen = false;
   document.body.classList.toggle('sub-mode', s.game === 'sub');
+  document.body.classList.toggle('wl-mode', s.game === 'wander');
+  if (s.game === 'wander') {
+    hideStory();
+    deadline = s.msLeft ? Date.now() + s.msLeft : 0;
+    $('#skills').hidden = true; $('#extras').hidden = true; $('#overlay').hidden = true;
+    show('wander');
+    renderWander();
+    return;
+  }
   if (s.phase === 'intro') startStory('intro');
   else if (s.phase === 'sintro') startStory('subintro');
   else if (s.phase === 'bossintro') startStory('bossintro');
@@ -451,6 +461,7 @@ socket.on('state', (s) => {
 });
 // suara dor/klik diputar bersamaan dengan animasi pistol
 socket.on('fx', (e) => {
+  if (e.type.startsWith('wl.')) return wlFx(e);
   if (e.type.startsWith('sub')) return subFx(e);
   if (e.type === 'skill') return skillEffect(e);
   if (e.type === 'extra') return extraEffect(e);
