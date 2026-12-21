@@ -6,7 +6,7 @@
 <title>Kedai Tipu</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="sub.css">
-<link rel="stylesheet" href="wander.css">
+<link rel="stylesheet" href="uno.css">
 </head>
 <body>
 <div id="bar">
@@ -29,9 +29,9 @@
       <label class="mode"><input type="radio" name="mode" value="standar" checked><b>Standar</b><small>Gertak murni. Tanpa skill.</small></label>
       <label class="mode ilegal"><input type="radio" name="mode" value="ilegal"><b>Ilegal</b><small>Ada skill rahasia. Curang itu sah.</small></label>
       <label class="mode subm"><input type="radio" name="mode" value="sub"><b>Sabotase Kapal Selam</b><small>Kru melawan penyabot. Perbaiki 5 sistem sebelum daya habis.</small></label>
-      <label class="mode wand"><input type="radio" name="mode" value="wander"><b>Wanderland</b><small>Board game petualangan 4–8 pemain: dadu, properti, bisnis, Stars. (UI English)</small></label>
+      <label class="mode unom"><input type="radio" name="mode" value="uno"><b>UNO</b><small>Kartu klasik 2-10 pemain. Mode Classic, Flip, No Mercy, atau Mix. Tumpuk kartu sebanyak mungkin.</small></label>
     </div>
-    <div id="wpublic" hidden></div>
+    <button id="homeHelp" class="helpbtn">❓ Cara main &amp; tujuan tiap game</button>
     <button id="create" class="primary">Buat room</button>
     <div class="or">atau</div>
     <label for="code">Kode room</label>
@@ -92,6 +92,7 @@
       <label>Peran khusus (Kepala Teknisi dan Dalang) <select data-ss="specials"><option value="1">Aktif</option><option value="0">Nonaktif</option></select></label>
       <label>Waktu ronde penentu (detik) <input type="number" data-ss="finalTime" min="15" max="120"></label>
     </fieldset>
+    <button id="lobbyHelp" class="helpbtn">❓ Cara main</button>
     <button id="start" class="primary">Mulai game</button>
     <button class="leave">Keluar</button>
   </div>
@@ -184,16 +185,9 @@
 
 <div id="overlay" hidden><div id="modal"></div></div>
 
-<section id="wander" class="screen" hidden>
-  <div id="wlLobby" hidden></div>
-  <div id="wlGame" hidden>
-    <svg id="wlBoard" xmlns="http://www.w3.org/2000/svg"></svg>
-    <div id="wlTop"></div><div id="wlPlayers"></div><div id="wlLog"></div><div id="wlBar"></div>
-    <div id="wlCtl" class="wlCtl"><button class="wb" data-z="in" title="Zoom in">+</button><button class="wb" data-z="out" title="Zoom out">−</button><button class="wb" data-z="fit" title="Show whole world">⌂</button><button class="wb gold" id="wlFollow" data-z="follow" title="Follow the active player">◎</button><button class="wb" data-z="log" title="Toggle log">☰</button></div>
-    <div id="wlDrawer" class="wlcard" hidden></div><div id="wlTip" hidden></div><div id="wlDice" hidden></div><div id="wlFlash"></div>
-    <div id="wlModal" hidden></div><div id="wlMini" hidden></div>
-  </div>
-  <div id="wlResults" hidden></div>
+<section id="uno" class="screen" hidden>
+  <div id="unLobby" hidden></div>
+  <div id="unGame" hidden></div>
   <button class="leave" id="wlLeaveHidden" hidden>Keluar</button>
 </section>
 <script src="/socket.io/socket.io.js"></script>
@@ -203,8 +197,8 @@
 <script src="tasks.js"></script>
 <script src="scenes/meta.js"></script>
 <script src="scene.js"></script>
-<script src="wander.js"></script>
-<script src="wander-ui.js"></script>
-<script src="wander-mini.js"></script>
+<script src="fun.js"></script>
+<script src="help.js"></script>
+<script src="uno.js"></script>
 </body>
 </html>

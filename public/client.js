@@ -65,7 +65,7 @@ document.querySelectorAll('.leave').forEach((b) => {
 });
 
 function show(id) {
-  if (id === 'home') document.body.classList.remove('wl-mode', 'sub-mode');
+  if (id === 'home') document.body.classList.remove('un-mode', 'sub-mode');
   document.querySelectorAll('.screen').forEach((s) => { s.hidden = s.id !== id; });
   if (id !== 'sub') $('#sbOverlay').hidden = true;
 }
@@ -417,13 +417,13 @@ socket.on('state', (s) => {
   state = s;
   if (s.phase !== 'over') winSeen = false;
   document.body.classList.toggle('sub-mode', s.game === 'sub');
-  document.body.classList.toggle('wl-mode', s.game === 'wander');
-  if (s.game === 'wander') {
+  document.body.classList.toggle('un-mode', s.game === 'uno');
+  if (s.game === 'uno') {
     hideStory();
     deadline = s.msLeft ? Date.now() + s.msLeft : 0;
     $('#skills').hidden = true; $('#extras').hidden = true; $('#overlay').hidden = true;
-    show('wander');
-    renderWander();
+    show('uno');
+    renderUno();
     return;
   }
   if (s.phase === 'intro') startStory('intro');
@@ -461,7 +461,7 @@ socket.on('state', (s) => {
 });
 // suara dor/klik diputar bersamaan dengan animasi pistol
 socket.on('fx', (e) => {
-  if (e.type.startsWith('wl.')) return wlFx(e);
+  if (e.type.startsWith('un.')) return unFx(e);
   if (e.type.startsWith('sub')) return subFx(e);
   if (e.type === 'skill') return skillEffect(e);
   if (e.type === 'extra') return extraEffect(e);
@@ -717,3 +717,6 @@ function bossFlash(result) {
   tone(result === 'win' ? 'win' : result === 'lose' ? 's_curse' : 'click');
   setTimeout(() => el.remove(), 2800);
 }
+
+$('#homeHelp').onclick = () => showHelp(document.querySelector('input[name=mode]:checked').value === 'ilegal' ? 'kedai' : ({ standar: 'kedai', sub: 'sub', uno: 'uno' })[document.querySelector('input[name=mode]:checked').value] || 'kedai');
+$('#lobbyHelp').onclick = () => showHelp(helpFor());
