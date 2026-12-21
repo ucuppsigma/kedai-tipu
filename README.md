@@ -90,17 +90,26 @@ Gambar ruangan ada di `public/scenes/` (dibuat lewat skrip, titik klik ada di `m
 - Cutscene baru: Mode Darurat, Naik ke permukaan, kemenangan lewat Kunci Cadangan, dan kemenangan lewat kabel Kunci Master.
 
 
-## Wanderland (game ke-4 di menu)
+## UNO (game ke-4 di menu)
+Kartu klasik 2-10 pemain. Tujuan: habiskan semua kartu lebih dulu. Dek tak terbatas (kartu dibuat acak saat diambil).
 
-Board game petualangan online 4-8 pemain (UI bahasa Inggris sesuai spesifikasi). Dibangun di stack project ini
-(Node + Express + Socket.IO + JS biasa), bukan React/Firebase seperti di prompt asli, supaya satu server melayani semua game.
+Mode (dipilih host di lobi):
+- **Classic**: 0-9, Lewati, Balik, +2, Wild, Wild +4.
+- **Flip**: dua sisi. Sisi terang = Classic + Draw One (+1), Wild +2, Flip. Sisi gelap = Tosca/Oranye/Ungu/Pink dengan Draw Five (+5), Lewati Semua, Wild Draw Color. Kartu Flip membalik semuanya.
+- **No Mercy**: tumpuk denda (+2/+4/+6/+10, nilai sama atau lebih besar), 7 tukar tangan, 0 oper tangan, Buang Semua, Lewati Semua, Wild Balik +4, Wild +6, Wild +10, Roulette Warna, ambil kartu sampai cocok, 25 kartu = tersingkir (bisa dimatikan).
+- **Mix**: pilih jenis kartu yang ikut. Kartu No Mercy tidak berubah saat Flip.
 
-- `wander/config.js` angka game (ekonomi, item, misi, event) terpisah dari mekanik.
-- `wander/board.js` papan sebagai graph terarah: 84 tile, id unik, `next`, 6 wilayah, jalur aman/ekonomi/eksplorasi, shortcut, slide.
-- `wander/engine.js` giliran, gerak, persimpangan, ekonomi, properti/bisnis, trade, timer, reconnect. `tiles.js` (12 tipe tile), `items.js`, `events.js`, `missions.js`, `minigames.js`, `scoring.js`.
-- Klien: `public/wander.js` (lobi, papan SVG geser/zoom, HUD), `wander-ui.js` (panel & dialog), `wander-mini.js` (minigame & hasil), `wander.css`.
-- Server-authoritative: dadu, gerak, semua transaksi (dicatat di transaction history), Stars, hadiah minigame, skor akhir. Setiap aksi giliran membawa `seq`, aksi ganda/basi ditolak.
-- Aturan penting: Coins tidak pernah negatif dan tidak ada eliminasi (biaya operasional bisnis dipotong dari pendapatan, bayar visitor fee maksimal sebesar saldo). Bonus Start 150 hanya saat benar-benar melangkah ke Start. Shield menahan efek negatif dari item, Chaos, Slide dan pajak, bukan visitor fee.
-- Tes otomatis: `WL_TEST=1` mengaktifkan aksi `dbg` untuk memicu minigame (hanya untuk tes, jangan diaktifkan di produksi).
+Aturan umum: kartu berwarna/berangka sama boleh ditumpuk sekaligus (Wild, Flip, Buang Semua, Lewati Semua hanya boleh paling atas; 7 dan 0 hanya berlaku untuk kartu terakhir). Tumpuk +2/+4 bisa dimatikan di Classic/Flip/Mix.
+Mode Classic dan Flip memakai gambar kartu dari `public/cards/uno/` (dipotong dari gambar yang kamu kirim; Skip Everyone gelap warna Pink/Tosca/Oranye diwarnai ulang dari versi ungu karena tidak ada di gambarmu). No Mercy masih digambar dengan CSS/SVG. Tampilan meja memakai latar bar yang sama dengan Kedai Tipu. Kode: `uno/engine.js` (server), `public/uno.js` dan `public/uno.css` (klien).
 
-Batasan jujur: skor Platform Panic dihitung ulang server dari input yang dikirim klien (ada validasi waktu, tapi bot yang sempurna tetap mungkin); Quick Reaction memakai waktu terima di server sehingga latensi ikut berpengaruh; room disimpan di memori (satu instance, restart server menghapus room); tidak ada karakter animasi frame-by-frame (pion statis dengan animasi gerak); aset visual semuanya digambar dengan kode.
+## Cara main
+Tombol "Cara main" ada di menu awal, lobi, dan di dalam game (isi di `public/help.js`).
+
+## Catatan tes
+`WL_TEST=1` mengaktifkan aksi debug untuk tes otomatis saja (jangan dipakai di produksi). `SPEED=n` mempercepat timer.
+
+### UNO, DORR dan UNO GAME
+- Sisa 1 kartu: tombol **UNO!** muncul untuk pemainnya, dan tombol **DORR!** muncul di kursinya untuk pemain lain. Siapa yang menekan lebih dulu menang. Kena DORR = +1 kartu.
+- Kartu habis: tombol **UNO GAME!**. Kalau ada yang DORR duluan, pemain itu +2 kartu dan game lanjut. Kalau tidak ada yang DORR dalam jendela waktu, dia menang.
+- Pengaturan host: `unoBtn` (aktif/nonaktif) dan `unoWin` (3/4/6 detik).
+- Gambar kartu No Mercy ada di `public/cards/uno/nm/`.
