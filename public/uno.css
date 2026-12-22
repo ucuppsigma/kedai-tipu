@@ -281,3 +281,30 @@ body.un-mode { background: #0b0a1a; }
 .unHand .uc.sel { transform: none; }
 .hasSel .unLog { visibility: hidden; }
 .unHint.you { animation: none; }
+
+/* penonton: HUD kartu para pemain */
+.unSpec { display: none; }
+.spec .unSpec { display: block; position: relative; padding: 4px 10px 10px; }
+.spec .unHand { display: none; }
+.unSpecT { text-align: center; font-size: 13px; color: #ffe9b0; margin-bottom: 6px; text-shadow: 0 1px 2px #000; }
+.unSpecG { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 14px; max-height: 31vh; overflow-y: auto; }
+.unSpecP { background: #0009; border: 2px solid #5a3a1f; border-radius: 10px; padding: 5px 8px 6px; max-width: 46%; min-width: 120px; }
+.unSpecP.turn { border-color: #ffe14a; box-shadow: 0 0 12px #ffe14a88; }
+.unSpecP .n { font-size: 12px; color: #fff; margin-bottom: 4px; }
+.unSpecP .n b { color: #ffe14a; }
+.unSpecP .h { display: flex; flex-wrap: wrap; }
+.unSpecP .h .uc { --w: 36px; margin-right: -14px; margin-bottom: 4px; position: relative; transform: none; box-shadow: 0 1px 3px #000b; }
+.unSeat.won .tag::after { content: ' 🏅'; }
+
+/* HUD penonton v2: semua kartu selalu muat */
+.spec .unSpec { padding: 2px 0 8px; display: flex; flex-direction: column; align-items: center; }
+.unSpecG { display: grid !important; max-height: none !important; overflow: hidden !important; gap: 8px !important; align-content: start; margin: 0 auto; max-width: 100%; }
+.unSpecP { max-width: none !important; min-width: 0 !important; padding: 5px 6px 6px; overflow: hidden; box-sizing: border-box; }
+.unSpecP .n { height: 15px; line-height: 15px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin-bottom: 2px; }
+.unSpecP .h { display: flex; flex-wrap: wrap; align-content: flex-start; padding-right: calc(var(--sw) - var(--st)); }
+.unSpecP .h .uc { --w: var(--sw); flex: none; margin: 0 calc(var(--st) - var(--sw)) calc(var(--rs) - var(--sw) * 1.5) 0 !important; box-shadow: 0 1px 2px #000c; border-radius: calc(var(--sw) * .1); }
+.unSpecP .h .uc * { pointer-events: none; }
+.unSpecP .h { padding-bottom: calc(var(--sw) * 1.5 - var(--rs)); }
+.spec .unLog { visibility: hidden; }
+.unSpecT { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.unSpecT .ub { padding: 3px 12px; font-size: 12px; pointer-events: auto; }

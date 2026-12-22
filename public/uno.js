@@ -61,7 +61,7 @@ const dv = (v) => UDRAW[v] || 0;
 function unChain(prev, f) {
   const u = state.u;
   if (prev.c === 'W' || UTERM.includes(prev.v)) return false;
-  if (u.pending) return dv(f.v) > 0 && dv(f.v) >= dv(prev.v);
+  if (u.pending) return dv(f.v) > 0 && (u.cfg.stackAny || dv(f.v) >= dv(prev.v));
   return f.v === prev.v;
 }
 const unSingle = (f) => f.v === 'RO' || f.v === 'WC';
@@ -99,6 +99,7 @@ function unLobby() {
       <ul class="unRules">${MODE_INFO[st.mode].rules.map((r) => `<li>${r}</li>`).join('')}</ul>
       <div class="unSet">
         <label class="${pure ? 'off' : ''}">Tumpuk kartu +2/+4 ${pure ? '(wajib di No Mercy)' : ''}${sel('stack', yn, pure ? 1 : st.stack, pure)}</label>
+        <label class="${pure || st.stack ? '' : 'off'}">Tumpuk + : boleh kartu + apa saja${sel('stackAny', yn, st.stackAny, !(pure || st.stack))}</label>
         <label>Tumpuk banyak kartu berangka sama${sel('multi', yn, st.multi)}</label>
         <label class="${pure ? 'off' : ''}">7 tukar &amp; 0 oper ${pure ? '(selalu aktif)' : nmIn ? '(kartu NM selalu)' : ''}${sel('sevenZero', yn, pure ? 1 : st.sevenZero, pure)}</label>
         <label class="${nmIn ? '' : 'off'}">Mercy Rule (25 kartu tersingkir)${sel('mercy', yn, st.mercy, !nmIn)}</label>
@@ -147,7 +148,7 @@ function unSkeleton() {
       <div class="unTable"><div class="unFelt"><div class="unPiles"><div class="unPile unDraw" id="unDraw"></div><div class="unPile unDisc" id="unDisc"></div></div></div></div>
       <div class="unLbls" id="unLblsC"></div></div>
     <div class="unLog" id="unLogC"></div>
-    <div class="unBottom"><div class="unSelRow" id="unSelRow"></div><div class="unAct" id="unActC"></div><div class="unHand" id="unHand"></div></div><div id="unOverC"></div>`;
+    <div class="unBottom"><div class="unSpec" id="unSpecC"></div><div class="unSelRow" id="unSelRow"></div><div class="unAct" id="unActC"></div><div class="unHand" id="unHand"></div></div><div id="unOverC"></div>`;
   g.dataset.sk = '1'; UN.els.clear(); UN.wst = {};
 }
 function unCardEl(c) {
@@ -157,6 +158,33 @@ function unCardEl(c) {
   return el;
 }
 const unCanChain = (last, c) => !!state.u.cfg.multi && !unSingle(last.f) && !unSingle(c.f) && unChain(last.f, c.f);
+// HUD penonton: ukuran kartu dihitung otomatis supaya semua kartu pas di area (tanpa gulir)
+function unSpecFit(ns) {
+  const W = Math.min(innerWidth - 24, 1180), H = Math.max(110, Math.min(innerHeight * 0.36, 320)), gap = 8, P = ns.length, mx = Math.max(1, ...ns);
+  let best = { w: 9, st: 4, rs: 6, cols: Math.min(P, 4) };
+  for (let cols = 1; cols <= Math.max(1, P); cols++) {
+    const rows = Math.ceil(P / cols), pw = (W - gap * (cols - 1)) / cols - 14, ph = (H - 4 - gap * (rows - 1)) / rows - 14 - 17;
+    if (pw < 40 || ph < 20) continue;
+    for (let w = 46; w >= 9; w--) {
+      let ok = null;
+      for (const [rr, vr] of [[0.55, 0.7], [0.42, 0.55], [0.32, 0.45], [0.26, 0.36]]) {
+        const st = Math.max(3, w * rr), rs = w * 1.5 * vr, per = Math.max(1, Math.floor((pw - w) / st) + 1), lines = Math.ceil(mx / per);
+        if (w <= pw && w * 1.5 + (lines - 1) * rs <= ph) { ok = { w, st, rs, cols, H, W, rows }; break; }
+      }
+      if (ok) { if (ok.w > best.w || (ok.w === best.w && ok.cols < best.cols)) best = ok; break; }
+    }
+  }
+  best.H = H; best.W = W; return best;
+}
+function unSpecHtml(sp, u) {
+  const ids = Object.keys(sp).filter((pid) => unPl(pid));
+  if (UN.specHide === undefined) { try { UN.specHide = localStorage.getItem('unSpecHide') === '1'; } catch (_) { UN.specHide = false; } }
+  if (UN.specHide) return `<div class="unSpecT"><span>👁 Kamu menonton</span><button class="ub" id="unSpecTgl">Tampilkan kartu</button></div>`;
+  const fit = unSpecFit(ids.map((pid) => sp[pid].length));
+  const px = (v) => v.toFixed(1) + 'px';
+  return `<div class="unSpecT"><span>👁 Kamu menonton. Kartu para pemain:</span><button class="ub" id="unSpecTgl">Sembunyikan kartu</button></div><div class="unSpecG" style="grid-template-columns:repeat(${fit.cols},minmax(0,1fr));height:${fit.H}px;width:${fit.W}px">${ids.map((pid) => { const p = unPl(pid); return `<div class="unSpecP ${pid === u.turnId ? 'turn' : ''}"><div class="n"><span>${esc(p.name)}</span> <b>${sp[pid].length}</b></div><div class="h" style="--sw:${px(fit.w)};--st:${px(fit.st)};--rs:${px(fit.rs)}">${sp[pid].map((c) => card(c.f, { nm: c.nm })).join('')}</div></div>`; }).join('')}</div>`;
+}
+addEventListener('resize', () => { if (typeof state !== 'undefined' && state && state.game === 'uno' && state.u && state.u.spec) { const e = document.querySelector('#unSpecC'); if (e) e._h = null; renderUno(); } });
 function unGame() {
   const s = state; const u = s.u; const me = unMe();
   unSkeleton();
@@ -178,8 +206,8 @@ function unGame() {
     keep.add(p.id);
     const t = (i + 1) / (opps.length + 1);
     const dx = -rx * Math.cos(Math.PI * t); const dy = -ry * Math.sin(Math.PI * t);
-    const cls = `unSeat ${p.id === u.turnId && s.phase === 'play' ? 'turn' : ''} ${p.elim || p.gone ? 'out' : ''} ${p.n === 1 && !p.elim ? 'uno' : ''}`;
-    const inner = `<div class="sprite">${avatar(p.color, i + 1, p.elim)}</div><div class="tag">${esc(p.name)}</div><div class="meta"><span class="backs">${'<i></i>'.repeat(Math.min(p.n, 8))}</span> ${p.elim ? 'tersingkir' : p.gone ? 'keluar' : p.n + ' kartu'} </div>${s.wins[p.id] ? `<span class="badge">🏆${s.wins[p.id]}</span>` : ''}${dorrBtn(p)}`;
+    const cls = `unSeat ${p.id === u.turnId && s.phase === 'play' ? 'turn' : ''} ${p.elim || p.gone || p.place ? 'out' : ''} ${p.place ? 'won' : ''} ${p.n === 1 && !p.elim && !p.place ? 'uno' : ''}`;
+    const inner = `<div class="sprite">${avatar(p.color, i + 1, p.elim)}</div><div class="tag">${esc(p.name)}</div><div class="meta"><span class="backs">${'<i></i>'.repeat(Math.min(p.n, 8))}</span> ${p.place ? '🏅 Juara ' + p.place : p.elim ? 'tersingkir' : p.gone ? 'keluar' : p.n + ' kartu'} </div>${s.wins[p.id] ? `<span class="badge">🏆${s.wins[p.id]}</span>` : ''}${dorrBtn(p)}`;
     let el = seatC.querySelector(`[data-pid="${p.id}"]`);
     if (!el) { el = document.createElement('div'); el.dataset.pid = p.id; seatC.appendChild(el); }
     el.className = cls; el.style.left = `calc(50% + ${dx.toFixed(0)}px)`; el.style.top = `calc(62% + ${dy.toFixed(0)}px)`;
@@ -204,13 +232,14 @@ function unGame() {
   const lastSel = UN.sel.length ? hand.find((c) => c.id === UN.sel[UN.sel.length - 1]) : null;
   const moreN = lastSel ? hand.filter((c) => !UN.sel.includes(c.id) && unCanChain(lastSel, c)).length : 0;
   if (s.phase === 'over') hint = '';
+  else if (me && me.place) hint = `🏅 Kamu juara ${me.place}! Menonton sampai game selesai…`;
   else if (myFin) hint = 'KARTU HABIS! Tekan UNO GAME sebelum kena DORR!';
   else if (u.fin) hint = `${esc(unPl(u.fin.pid).name)} kartunya habis! Tekan DORR sebelum dia UNO GAME!`;
   else if (myUno) hint = 'Sisa 1 kartu! Tekan UNO sebelum ada yang DORR!';
   else if (u.uno && !myTurn) hint = `${esc(unPl(u.uno.pid).name)} sisa 1 kartu! Tekan DORR!`;
   else if (u.await && u.await.pid === s.you) hint = '🎰 Pilih warna!';
   else if (u.await) hint = `${esc(unPl(u.await.pid).name)} sedang memilih warna…`;
-  else if (myTurn) hint = u.pending ? `Tumpuk kartu +${u.pending.last}${u.pending.last < 10 ? ' atau lebih' : ''}, atau ambil ${u.pending.n} kartu` : u.drawnId ? 'Mainkan kartu yang baru kamu ambil, atau lewati' : UN.sel.length ? (moreN ? `Ada ${moreN} kartu berangka sama yang bisa ditumpuk. Tekan Mainkan kalau sudah cukup` : 'Tekan Mainkan') : 'Giliranmu! Pilih kartu yang cocok atau ambil kartu';
+  else if (myTurn) hint = u.pending ? (u.cfg.stackAny ? `Tumpuk kartu + apa saja, atau ambil ${u.pending.n} kartu` : `Tumpuk kartu +${u.pending.last}${u.pending.last < 10 ? ' atau lebih' : ''}, atau ambil ${u.pending.n} kartu`) : u.drawnId ? 'Mainkan kartu yang baru kamu ambil, atau lewati' : UN.sel.length ? (moreN ? `Ada ${moreN} kartu berangka sama yang bisa ditumpuk. Tekan Mainkan kalau sudah cukup` : 'Tekan Mainkan') : 'Giliranmu! Pilih kartu yang cocok atau ambil kartu';
   else hint = `Giliran ${esc(unPl(u.turnId)?.name || '')}`;
   const act = [];
   const bar = (k, w) => `style="${unWinStyle(k, w)}"`;
@@ -249,6 +278,9 @@ function unGame() {
   });
   while (rowC.children.length > UN.sel.length) rowC.lastElementChild.remove();
   hand.forEach((c) => UN.seen.add(c.id));
+  const sp = u.spec;
+  $('#unGame').classList.toggle('spec', !!sp);
+  unSet($('#unSpecC'), sp ? unSpecHtml(sp, u) : '');
   unSet($('#unOverC'), s.phase === 'over' ? unOver() : '');
   if (u.await && u.await.pid === s.you && !UN.pick) unPickColor('Roulette Warna! Pilih warna. Kamu akan mengambil kartu sampai dapat warna itu.', (c) => socket.emit('u', { a: 'color', color: c }));
   if (s.phase === 'over' && !UN.over) { UN.over = true; setTimeout(() => confetti(5000, 1.5), 900); }
@@ -256,8 +288,12 @@ function unGame() {
 }
 function unOver() {
   const s = state; const u = s.u; const w = unPl(u.winnerId);
-  const rows = [...s.players].sort((a, b) => (a.id === u.winnerId ? -1 : b.id === u.winnerId ? 1 : a.n - b.n)).map((p) => `<tr class="${p.id === s.you ? 'me' : ''}"><td>${p.id === u.winnerId ? '👑' : ''} ${esc(p.name)}</td><td>${p.elim ? 'tersingkir' : p.n + ' kartu'}</td><td>🏆 ${s.wins[p.id] || 0}</td></tr>`).join('');
-  return `<div class="unOver"><div class="unc"><div class="unCrown">👑</div><div class="unWin">${w ? esc(w.name) : '?'} MENANG!</div>${w && w.id === s.you ? '<div>Kamu menghabiskan semua kartu. Hebat!</div>' : '<div>Semoga menang di game berikutnya.</div>'}<table><tr><th>Pemain</th><th>Sisa</th><th>Menang</th></tr>${rows}</table><div class="unBtns">${s.you === s.hostId ? '<button class="ub go" id="unAgain">Main lagi</button>' : '<span class="unNote">Menunggu host…</span>'}<button class="ub" id="unQuit2">Keluar</button></div></div></div>`;
+  const rank = (u.rank || []).filter((id) => unPl(id));
+  s.players.forEach((p) => { if (!rank.includes(p.id)) rank.push(p.id); });
+  const medal = ['🥇', '🥈', '🥉'];
+  const rows = rank.map((id, i) => { const p = unPl(id); return `<tr class="${p.id === s.you ? 'me' : ''}"><td>${medal[i] || i + 1 + '.'} ${esc(p.name)}</td><td>${p.gone ? 'keluar' : i === rank.length - 1 && rank.length > 1 && !p.elim ? 'kalah' : p.elim ? 'tersingkir' : 'selesai'}</td><td>🏆 ${s.wins[p.id] || 0}</td></tr>`; }).join('');
+  const myPlace = rank.indexOf(s.you) + 1;
+  return `<div class="unOver"><div class="unc"><div class="unCrown">👑</div><div class="unWin">${w ? esc(w.name) : '?'} JUARA 1!</div>${myPlace === 1 ? '<div>Kamu menghabiskan kartu paling dulu. Hebat!</div>' : `<div>Kamu di urutan ${myPlace}.</div>`}<table><tr><th>Urutan</th><th>Status</th><th>Menang</th></tr>${rows}</table><div class="unBtns">${s.you === s.hostId ? '<button class="ub go" id="unAgain">Main lagi</button>' : '<span class="unNote">Menunggu host…</span>'}<button class="ub" id="unQuit2">Keluar</button></div></div></div>`;
 }
 
 // ---------- pilihan ----------
@@ -297,9 +333,6 @@ function unClickCard(id) {
     UN.sel.push(id);
   }
   tone('click');
-  const last = u.hand.find((x) => x.id === UN.sel[UN.sel.length - 1]);
-  const more = u.cfg.multi && !unSingle(last.f) && u.hand.some((x) => !UN.sel.includes(x.id) && unChain(last.f, x.f) && !unSingle(x.f));
-  if (!more) return unSend();
   renderUno();
 }
 $('#unGame').addEventListener('click', (e) => {
@@ -313,6 +346,7 @@ $('#unGame').addEventListener('click', (e) => {
   if (id === 'unPass') socket.emit('u', { a: 'pass' });
   if (id === 'unPlay') unSend();
   if (id === 'unClear') { UN.sel = []; renderUno(); }
+  if (id === 'unSpecTgl') { UN.specHide = !UN.specHide; try { localStorage.setItem('unSpecHide', UN.specHide ? '1' : '0'); } catch (_) {} const e2 = $('#unSpecC'); if (e2) e2._h = null; return renderUno(); }
   if (id === 'unHelp2') showHelp('uno');
   if (id === 'unQuit' || id === 'unQuit2') $('#wlLeaveHidden').click();
   if (id === 'unAgain') socket.emit('again');
@@ -463,7 +497,8 @@ function unFx(e) {
     case 'discall': { const from = unPos(e.pid), to = unCenter(); for (let i = 0; i < Math.min(e.n, 7); i++) unArc(cardBack(), from, to, { w: 60, ms: 480, delay: i * 70, r: 40 + i * 25, land: () => { if (i === 0) tone('repair'); } }); setTimeout(() => { unRingAt(to, '#7be08e', 220, 2, 5); unSparks(to, ['#7be08e', '#fff'], 16, 120); }, 300); break; }
     case 'out': { const at = unPos(e.pid); unFlash('#000', 0.35); unSeatHit(e.pid, '#ff3a2a'); unSparks(at, ['#ff3a2a', '#444', '#fff'], 22, 160, 900); unBurst('TERSING-\nKIR!', '#7a1010', at, 170, 900); unShake(1.2, 600); tone('bang'); break; }
     case 'color': { const p = unCenter(); const col = UC[e.c]; unRingAt(p, col, 330, 2, 9); unSparks(p, [col, '#fff'], 16, 140); const d = unLayer(`left:${p.x - 55}px;top:${p.y - 55}px;width:110px;height:110px;border-radius:50%;background:radial-gradient(${col},${col}00 70%);z-index:55`, 900); d.animate([{ transform: 'scale(.3)', opacity: 0.9 }, { transform: 'scale(3.4)', opacity: 0 }], { duration: 850, fill: 'forwards' }); tone('point'); break; }
-    case 'win': tone('subok'); confetti(3000, 1); break;
+    case 'place': { const at = unPos(e.pid); unRingAt(at, '#ffe14a', 300, 2, 5); unSparks(at, ['#ffe14a', '#fff', '#7be08e'], 22, 170); unBurst(`JUARA\n${e.place}!`, e.place === 1 ? '#f2a900' : '#3f8fd9', { x: at.x, y: at.y - 30 }, 190, 1100); if (e.pid === state.you) confetti(1800, 0.8); tone('subok'); break; }
+    case 'win': tone('subok'); if (e.pid === state.you) confetti(3000, 1); break;
   }
 }
 
