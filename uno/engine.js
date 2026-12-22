@@ -88,6 +88,7 @@ module.exports = function init({ io, clamp, setTimer, clearTimer, byId, sync }) 
     const U = r.u;
     if (prev.c === 'W' || TERMINAL.has(prev.v)) return false;
     if (U.pending > 0 && cfg(r).stack) return drawVal(f.v) > 0 && (cfg(r).stackAny || drawVal(f.v) >= drawVal(prev.v));
+    if (cfg(r).stack && drawVal(prev.v) > 0 && drawVal(f.v) > 0) return cfg(r).stackAny || drawVal(f.v) >= drawVal(prev.v);
     return f.v === prev.v;
   }
 

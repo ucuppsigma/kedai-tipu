@@ -126,3 +126,6 @@ Tombol "Cara main" ada di menu awal, lobi, dan di dalam game (isi di `public/hel
 - Pengaturan host baru `stackAny` ("Tumpuk + : boleh kartu + apa saja"): saat ada denda tertumpuk, kartu + apa pun boleh ditaruh tanpa harus sama atau lebih besar.
 - HUD penonton menghitung ukuran dan tumpang-tindih kartu otomatis (berdasarkan jumlah pemain, jumlah kartu, dan ukuran layar) sehingga semua kartu selalu terlihat di dalam HUD tanpa gulir; dihitung ulang saat layar diubah ukurannya.
 - Penonton bisa menyembunyikan/menampilkan HUD kartu dengan tombol toggle (pilihan diingat di browser).
+- Kartu + (draw) bisa ditumpuk beruntun dalam satu giliran: dengan aturan normal nilainya harus sama atau lebih besar (+2 lalu +4), dengan "Tumpuk + bebas" nilai apa saja.
+- Pilihan warna Wild saat menaruh kartu punya tombol **Batal** (kartu kembali ke pilihan). Pilihan warna Roulette oleh korban tidak bisa dibatalkan.
+- Daftar target kartu 7 hanya memuat pemain yang masih bermain (bukan yang sudah juara, tersingkir, atau keluar).

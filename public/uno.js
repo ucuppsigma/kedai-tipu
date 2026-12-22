@@ -62,6 +62,7 @@ function unChain(prev, f) {
   const u = state.u;
   if (prev.c === 'W' || UTERM.includes(prev.v)) return false;
   if (u.pending) return dv(f.v) > 0 && (u.cfg.stackAny || dv(f.v) >= dv(prev.v));
+  if (u.cfg.stack && dv(prev.v) > 0 && dv(f.v) > 0) return u.cfg.stackAny || dv(f.v) >= dv(prev.v);
   return f.v === prev.v;
 }
 const unSingle = (f) => f.v === 'RO' || f.v === 'WC';
@@ -301,15 +302,15 @@ function unModal(html) {
   document.querySelectorAll('.unModal').forEach((m) => m.remove());
   const m = document.createElement('div'); m.className = 'unModal'; m.innerHTML = `<div class="box">${html}</div>`; document.body.appendChild(m); return m;
 }
-function unPickColor(title, cb) {
+function unPickColor(title, cb, cancel) {
   const pal = state.u.side === 'd' ? UDARK : ULIGHT;
   UN.pick = true;
-  const m = unModal(`<h3 style="color:#ffe14a">${title}</h3><div class="unCols">${pal.map((c) => `<button data-c="${c}" style="--c:${UC[c]}">${UCN[c]}</button>`).join('')}</div>`);
-  m.onclick = (e) => { const c = e.target.dataset.c; if (c) { UN.pick = null; m.remove(); cb(c); } };
+  const m = unModal(`<h3 style="color:#ffe14a">${title}</h3><div class="unCols">${pal.map((c) => `<button data-c="${c}" style="--c:${UC[c]}">${UCN[c]}</button>`).join('')}</div>${cancel ? '<div style="text-align:center;margin-top:12px"><button class="ub" data-x="1">Batal</button></div>' : ''}`);
+  m.onclick = (e) => { if (e.target.dataset.x) { UN.pick = null; m.remove(); return renderUno(); } const c = e.target.dataset.c; if (c) { UN.pick = null; m.remove(); cb(c); } };
 }
 function unPickTarget(cb) {
   UN.pick = true;
-  const others = state.players.filter((p) => p.id !== state.you && !p.elim && !p.gone);
+  const others = state.players.filter((p) => p.id !== state.you && !p.elim && !p.gone && !p.place);
   const m = unModal(`<h3 style="color:#ffe14a">Tukar tangan dengan siapa?</h3><div class="unTg">${others.map((p) => `<button class="ub" data-t="${p.id}">${avatar(p.color, 0).replace('<svg', '<svg style="width:26px;height:34px"')}<span>${esc(p.name)} · ${p.n} kartu</span></button>`).join('')}<button class="ub" data-x="1">Batal</button></div>`);
   m.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; UN.pick = null; m.remove(); if (b.dataset.t) cb(b.dataset.t); };
 }
@@ -317,7 +318,7 @@ function unSend() {
   const u = state.u; const cards = UN.sel.map((id) => u.hand.find((c) => c.id === id)); if (!cards.length) return;
   const last = cards[cards.length - 1]; const ids = [...UN.sel];
   const go = (extra) => { UN.rects = { t: Date.now(), r: ids.map((id) => { const el = UN.els.get(id); const r = el && el.getBoundingClientRect(); return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; }) }; UN.sel = []; socket.emit('u', { a: 'play', ids, ...extra }); };
-  if (last.f.c === 'W' && last.f.v !== 'RO') return unPickColor('Pilih warna berikutnya', (c) => go({ color: c }));
+  if (last.f.c === 'W' && last.f.v !== 'RO') return unPickColor('Pilih warna berikutnya', (c) => go({ color: c }), true);
   if (last.sw && u.hand.length > cards.length) return unPickTarget((t) => go({ target: t }));
   go({});
 }
@@ -490,7 +491,7 @@ function unFx(e) {
       const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; setTimeout(() => { unRingAt(m, '#c77dff', 200, 2, 5); unTag('⇄', '#c77dff', m, 60); }, 250); tone('s_eye'); break;
     }
     case 'pass0': {
-      const ps = state.players.filter((p) => !p.elim && !p.gone); const dir = state.u.dir;
+      const ps = state.players.filter((p) => !p.elim && !p.gone && !p.place); const dir = state.u.dir;
       ps.forEach((p, i) => { const q = ps[(i + dir + ps.length) % ps.length]; for (let j = 0; j < 3; j++) unArc(cardBack(), unPos(p.id), unPos(q.id), { w: 50, ms: 560, delay: j * 80, lift: -70, r: 20, fade: true }); });
       unRevRing(dir === 1 ? 1 : -1); tone('s_eye'); break;
     }
