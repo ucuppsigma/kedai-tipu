@@ -118,3 +118,11 @@ Tombol "Cara main" ada di menu awal, lobi, dan di dalam game (isi di `public/hel
 - Kartu pertama harus cocok dengan kartu di meja (warna atau angka/simbol sama).
 - Kartu berikutnya dalam satu tumpukan harus **berangka/bernilai sama** (warna bebas). Kartu terpilih naik ke baris di atas tangan dan kartu yang bisa ditumpuk menyala hijau.
 - Render permainan memakai diff per bagian (tidak membangun ulang seluruh layar), jadi lebih ringan.
+
+### Juara berurutan, penonton, konfirmasi, tumpuk + bebas
+- Pemain yang kartunya habis (setelah UNO GAME lolos) mendapat juara 1, 2, 3, ... dan game **terus berjalan** sampai tersisa satu pemain.
+- Pemain yang sudah juara atau tersingkir menjadi **penonton**: layarnya menampilkan HUD kartu semua pemain yang masih main.
+- Semua kartu harus dikonfirmasi: pilih kartu, lalu tekan **Mainkan**. Tap kartu terpilih untuk membatalkan. Tidak ada kartu yang terkirim otomatis.
+- Pengaturan host baru `stackAny` ("Tumpuk + : boleh kartu + apa saja"): saat ada denda tertumpuk, kartu + apa pun boleh ditaruh tanpa harus sama atau lebih besar.
+- HUD penonton menghitung ukuran dan tumpang-tindih kartu otomatis (berdasarkan jumlah pemain, jumlah kartu, dan ukuran layar) sehingga semua kartu selalu terlihat di dalam HUD tanpa gulir; dihitung ulang saat layar diubah ukurannya.
+- Penonton bisa menyembunyikan/menampilkan HUD kartu dengan tombol toggle (pilihan diingat di browser).

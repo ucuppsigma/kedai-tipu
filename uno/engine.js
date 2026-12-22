@@ -9,7 +9,7 @@ const DRAW = { D1: 1, D2: 2, D4: 4, D5: 5, D6: 6, D10: 10, W2: 2, W4: 4, WR4: 4,
 const drawVal = (v) => DRAW[v] || 0;
 const TERMINAL = new Set(['F', 'DA', 'SE']); // hanya boleh jadi kartu terakhir dalam tumpukan
 
-const DEFAULTS = { maxPlayers: 10, mode: 'classic', mix: ['classic', 'flip', 'nomercy'], hand: 7, stack: 1, multi: 1, sevenZero: 0, mercy: 1, draw: 'auto', turnTime: 30, unoBtn: 1, unoWin: 4 };
+const DEFAULTS = { maxPlayers: 10, mode: 'classic', mix: ['classic', 'flip', 'nomercy'], hand: 7, stack: 1, stackAny: 0, multi: 1, sevenZero: 0, mercy: 1, draw: 'auto', turnTime: 30, unoBtn: 1, unoWin: 4 };
 const MODES = ['classic', 'flip', 'nomercy', 'mix'];
 const DIGITS = '0123456789'.split('');
 
@@ -50,6 +50,7 @@ module.exports = function init({ io, clamp, setTimer, clearTimer, byId, sync }) 
     return {
       flip, classic, nm, pureNm,
       stack: pureNm ? true : !!s.stack,
+      stackAny: !!s.stackAny,
       multi: !!s.multi,
       sevenZero: !!s.sevenZero,
       mercy: nm && !!s.mercy,
@@ -79,19 +80,19 @@ module.exports = function init({ io, clamp, setTimer, clearTimer, byId, sync }) 
   const topFace = (U) => U.top[U.side];
   function firstOK(r, f) {
     const U = r.u; const c = cfg(r);
-    if (U.pending > 0 && c.stack) return drawVal(f.v) > 0 && drawVal(f.v) >= U.plast;
+    if (U.pending > 0 && c.stack) return drawVal(f.v) > 0 && (c.stackAny || drawVal(f.v) >= U.plast);
     if (f.c === 'W') return true;
     return f.c === U.color || f.v === topFace(U).v;
   }
   function chainOK(r, prev, f) {
     const U = r.u;
     if (prev.c === 'W' || TERMINAL.has(prev.v)) return false;
-    if (U.pending > 0 && cfg(r).stack) return drawVal(f.v) > 0 && drawVal(f.v) >= drawVal(prev.v);
-    return f.c === 'W' || f.c === prev.c || f.v === prev.v;
+    if (U.pending > 0 && cfg(r).stack) return drawVal(f.v) > 0 && (cfg(r).stackAny || drawVal(f.v) >= drawVal(prev.v));
+    return f.v === prev.v;
   }
 
   // ---------- pemain & giliran ----------
-  const inGame = (r, p) => !!p && !p.gone && !r.u.elim[p.id];
+  const inGame = (r, p) => !!p && !p.gone && !r.u.elim[p.id] && !(r.u.finishing && r.u.finishing.pid === p.id);
   const alive = (r) => r.players.filter((p) => inGame(r, p));
   const idxOf = (r, id) => r.players.findIndex((p) => p.id === id);
   function step(r, idx, n) {
@@ -104,7 +105,7 @@ module.exports = function init({ io, clamp, setTimer, clearTimer, byId, sync }) 
     const base = {
       game: 'uno', code: r.code, phase: r.phase, you: me.id, hostId: r.hostId, settings: r.settings, wins: r.uwins || {},
       msLeft: r.deadline ? Math.max(0, r.deadline - Date.now()) : 0,
-      players: r.players.map((p) => ({ id: p.id, name: p.name, color: p.color, connected: p.connected, gone: !!p.gone, n: r.u ? (r.u.hands[p.id] || []).length : 0, elim: !!(r.u && r.u.elim[p.id]) })),
+      players: r.players.map((p) => ({ id: p.id, name: p.name, color: p.color, connected: p.connected, gone: !!p.gone, n: r.u ? (r.u.hands[p.id] || []).length : 0, elim: !!(r.u && r.u.elim[p.id] && !(r.u.place && r.u.place[p.id])), place: (r.u && r.u.place && r.u.place[p.id]) || 0 })),
     };
     const U = r.u;
     if (!U || r.phase === 'lobby') return base;
@@ -118,8 +119,9 @@ module.exports = function init({ io, clamp, setTimer, clearTimer, byId, sync }) 
       hand: mine.map((x) => ({ id: x.id, f: x[U.side], nm: !!x.nm, ok: myTurn && (!U.drawnId || U.drawnId === x.id) && firstOK(r, x[U.side]), sw: x[U.side].v === '7' && swapRule(r, x) })),
       uno: U.uno && !U.uno.safe && U.hands[U.uno.pid] && U.hands[U.uno.pid].length === 1 ? { pid: U.uno.pid, ms: Math.max(0, U.uno.until - Date.now()), total: U.uno.total } : null,
       fin: U.finishing ? { pid: U.finishing.pid, ms: Math.max(0, U.finishing.until - Date.now()), total: U.finishing.total } : null,
-      log: U.log.slice(-6), winnerId: U.winnerId,
-      cfg: { flip: c.flip, nm: c.nm, stack: c.stack, multi: c.multi, sevenZero: c.sevenZero, mercy: c.mercy, drawUntil: c.drawUntil },
+      log: U.log.slice(-6), winnerId: U.winnerId, rank: r.phase === 'over' ? U.rank : null,
+      cfg: { flip: c.flip, nm: c.nm, stack: c.stack, stackAny: c.stackAny, multi: c.multi, sevenZero: c.sevenZero, mercy: c.mercy, drawUntil: c.drawUntil },
+      spec: r.phase === 'play' && (U.place && U.place[me.id] || U.elim[me.id]) ? Object.fromEntries(r.players.filter((p) => p.id !== me.id && !p.gone && !(U.elim[p.id])).map((p) => [p.id, (U.hands[p.id] || []).map((x) => ({ id: x.id, f: x[U.side], nm: !!x.nm }))])) : null,
       reveal: r.phase === 'over' ? Object.fromEntries(Object.entries(U.hands).map(([id, h]) => [id, h.map((x) => ({ f: x[U.side], nm: !!x.nm }))])) : null,
     };
     return base;
@@ -131,7 +133,7 @@ module.exports = function init({ io, clamp, setTimer, clearTimer, byId, sync }) 
     if (Array.isArray(d.mix)) { const m = ['classic', 'flip', 'nomercy'].filter((x) => d.mix.includes(x)); if (m.length) s.mix = m; }
     s.maxPlayers = clamp(d.maxPlayers, Math.max(2, r.players.length), 10, s.maxPlayers);
     s.hand = clamp(d.hand, 3, 12, s.hand);
-    for (const k of ['stack', 'multi', 'sevenZero', 'mercy', 'unoBtn']) if (d[k] !== undefined) s[k] = d[k] === true || d[k] === 1 || d[k] === '1' ? 1 : 0;
+    for (const k of ['stack', 'stackAny', 'multi', 'sevenZero', 'mercy', 'unoBtn']) if (d[k] !== undefined) s[k] = d[k] === true || d[k] === 1 || d[k] === '1' ? 1 : 0;
     if (['auto', 'one', 'until'].includes(d.draw)) s.draw = d.draw;
     s.turnTime = [15, 20, 30, 45, 60].includes(+d.turnTime) ? +d.turnTime : s.turnTime;
     s.unoWin = [3, 4, 6].includes(+d.unoWin) ? +d.unoWin : s.unoWin;
@@ -191,7 +193,7 @@ module.exports = function init({ io, clamp, setTimer, clearTimer, byId, sync }) 
     say(r, `${p.name} memegang 25 kartu atau lebih dan TERSINGKIR (Mercy Rule)!`);
     fx(r, 'out', { pid });
     const left = alive(r);
-    if (left.length === 1) winGame(r, left[0].id);
+    if (left.length <= 1) endGame(r);
     return true;
   }
   function drawUntilColor(r, pid, color) {
@@ -251,8 +253,8 @@ module.exports = function init({ io, clamp, setTimer, clearTimer, byId, sync }) 
     if (!c.multi && cards.length > 1) return err(p, 'Menumpuk kartu dimatikan di room ini.');
     if (U.drawnId && cards[0].id !== U.drawnId) return err(p, 'Setelah mengambil, hanya kartu baru itu yang boleh dimainkan (atau lewati).');
     const faces = cards.map((x) => x[U.side]);
-    if (!firstOK(r, faces[0])) return err(p, U.pending > 0 && c.stack ? 'Tumpuk dengan kartu draw yang nilainya sama atau lebih besar, atau ambil kartu.' : 'Kartu itu tidak cocok dengan kartu teratas.');
-    for (let k = 1; k < faces.length; k++) if (!chainOK(r, faces[k - 1], faces[k])) return err(p, 'Tumpukan harus berwarna atau berangka sama. Wild, Flip, Buang Semua, dan Lewati Semua hanya boleh di paling atas.');
+    if (!firstOK(r, faces[0])) return err(p, U.pending > 0 && c.stack ? (c.stackAny ? 'Tumpuk dengan kartu draw (+) apa saja, atau ambil kartu.' : 'Tumpuk dengan kartu draw yang nilainya sama atau lebih besar, atau ambil kartu.') : 'Kartu itu tidak cocok dengan kartu teratas.');
+    for (let k = 1; k < faces.length; k++) if (!chainOK(r, faces[k - 1], faces[k])) return err(p, 'Kartu yang ditumpuk harus berangka (bernilai) sama. Wild, Flip, Buang Semua, dan Lewati Semua hanya boleh di paling atas.');
     if (cards.length > 1 && faces.some((f) => f.v === 'RO' || f.v === 'WC')) return err(p, 'Kartu itu harus dimainkan sendirian.');
     const last = faces[faces.length - 1]; const lastCard = cards[cards.length - 1];
     let color = null;
@@ -280,9 +282,9 @@ module.exports = function init({ io, clamp, setTimer, clearTimer, byId, sync }) 
       if (same.length) { U.hands[p.id] = U.hands[p.id].filter((x) => x[U.side].c !== last.c); for (const x of same) U.pile.splice(U.pile.length - 1, 0, x); fx(r, 'discall', { pid: p.id, n: same.length }); say(r, `Buang Semua! ${same.length} kartu ikut dibuang.`); }
     }
     if (U.hands[p.id].length === 0) {
-      if (!c.unoBtn) { U.color = last.c === 'W' ? color : last.c; return winGame(r, p.id); }
+      if (!c.unoBtn) { U.color = last.c === 'W' ? color : last.c; markWin(r, p.id); if (alive(r).length <= 1) return endGame(r); } else {
       U.finishing = { pid: p.id, until: Date.now() + winMs(r), total: winMs(r) }; clearUno(r);
-      fx(r, 'fin', { pid: p.id }); say(r, `${p.name} kehabisan kartu! Tekan UNO GAME, atau DORR!`);
+      fx(r, 'fin', { pid: p.id }); say(r, `${p.name} kehabisan kartu! Tekan UNO GAME, atau DORR!`); }
     } else if (U.hands[p.id].length === 1 && c.unoBtn) {
       openUno(r, p.id);
     } else if (U.uno && U.uno.pid === p.id) clearUno(r);
@@ -307,7 +309,7 @@ module.exports = function init({ io, clamp, setTimer, clearTimer, byId, sync }) 
     if (last.v === '7' && target) {
       const a = U.hands[p.id]; U.hands[p.id] = U.hands[target.id]; U.hands[target.id] = a;
       fx(r, 'swap', { a: p.id, b: target.id }); say(r, `${p.name} bertukar tangan dengan ${target.name}!`);
-    } else if (last.v === '0' && swapRule(r, lastCard) && !U.finishing) {
+    } else if (last.v === '0' && swapRule(r, lastCard) && !U.finishing && U.hands[p.id].length > 0) {
       const ring = alive(r); const order = U.dir === 1 ? ring : ring.slice().reverse();
       const old = order.map((q) => U.hands[q.id]);
       order.forEach((q, i) => { U.hands[order[(i + 1) % order.length].id] = old[i]; });
@@ -384,11 +386,11 @@ module.exports = function init({ io, clamp, setTimer, clearTimer, byId, sync }) 
   function resumeTimer(r) { const U = r.u; const p = byId(r, U.turnId); setTimer(r, p && p.gone ? 1 : r.settings.turnTime, () => auto(r)); }
   function finishExpire(r) {
     const U = r.u; if (!U || !U.finishing || r.phase !== 'play') return;
-    const pid = U.finishing.pid; U.finishing = null; winGame(r, pid);
+    finishWin(r, U.finishing.pid);
   }
   function pressUno(r, p) {
     const U = r.u;
-    if (U.finishing && U.finishing.pid === p.id) { U.finishing = null; fx(r, 'unogame', { pid: p.id }); return winGame(r, p.id); }
+    if (U.finishing && U.finishing.pid === p.id) { fx(r, 'unogame', { pid: p.id }); return finishWin(r, p.id); }
     if (U.uno && U.uno.pid === p.id && !U.uno.safe && U.hands[p.id].length === 1) { U.uno.safe = true; fx(r, 'unosafe', { pid: p.id }); say(r, `${p.name} berseru UNO!`); return sync(r); }
     err(p, 'Belum perlu menekan UNO.');
   }
@@ -411,15 +413,33 @@ module.exports = function init({ io, clamp, setTimer, clearTimer, byId, sync }) 
     err(p, 'Tidak ada yang bisa di-DORR (sudah UNO atau terlambat).');
   }
 
-  function winGame(r, pid) {
+  function markWin(r, pid) {
     const U = r.u; clearUno(r); U.finishing = null;
-    U.winnerId = pid; U.pending = 0; U.await = null;
-    r.uwins = r.uwins || {}; r.uwins[pid] = (r.uwins[pid] || 0) + 1;
+    U.order = U.order || []; U.place = U.place || {};
+    U.order.push(pid); U.place[pid] = U.order.length; U.elim[pid] = true; U.hands[pid] = [];
+    say(r, `${byId(r, pid).name} habis kartu: JUARA ${U.order.length}!`);
+    fx(r, 'place', { pid, place: U.order.length });
+  }
+  function finishWin(r, pid) {
+    const U = r.u; markWin(r, pid);
+    if (alive(r).length <= 1) return endGame(r);
+    if (U.turnId === pid) return advance(r, step(r, idxOf(r, pid), 1));
+    resumeTimer(r); sync(r);
+  }
+  function endGame(r) {
+    const U = r.u; clearUno(r); U.finishing = null; U.pending = 0; U.await = null;
+    const order = U.order || []; const place = U.place || (U.place = {});
+    const rest = alive(r).map((p) => p.id);
+    const outs = Object.keys(U.elim).filter((id) => !place[id]).reverse();
+    U.rank = [...order, ...rest, ...outs];
+    U.rank.forEach((id, i) => { place[id] = i + 1; });
+    U.winnerId = U.rank[0] || null;
+    if (U.winnerId) { r.uwins = r.uwins || {}; r.uwins[U.winnerId] = (r.uwins[U.winnerId] || 0) + 1; say(r, `Permainan selesai! ${byId(r, U.winnerId).name} juara 1.`); }
     r.phase = 'over'; clearTimer(r);
-    say(r, `${byId(r, pid).name} MENANG!`);
-    fx(r, 'win', { pid });
+    fx(r, 'win', { pid: U.winnerId });
     sync(r);
   }
+  const winGame = endGame;
 
   function act(r, p, d) {
     if (!d || p.gone || !r.u) return;
@@ -442,7 +462,7 @@ module.exports = function init({ io, clamp, setTimer, clearTimer, byId, sync }) 
     if (U.finishing && U.finishing.pid === p.id) { U.finishing = null; resumeTimer(r); }
     if (r.phase !== 'play') return;
     const left = alive(r);
-    if (left.length <= 1) { if (left.length === 1) winGame(r, left[0].id); else { r.phase = 'over'; clearTimer(r); } return; }
+    if (left.length <= 1) return endGame(r);
     if (U.await && U.await.pid === p.id) { U.await = null; U.color = U.color || U.top[U.side].c; U.pending = 0; return advance(r, step(r, idxOf(r, p.id), 1)); }
     if (U.turnId === p.id) { U.pending = 0; U.plast = 0; advance(r, step(r, idxOf(r, p.id), 1)); } else sync(r);
   }
