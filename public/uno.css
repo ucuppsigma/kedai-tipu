@@ -257,3 +257,27 @@ body.un-mode { background: #0b0a1a; }
 @keyframes unbangr { to { transform: rotate(var(--a)) translateY(-70px) scaleY(.2); opacity: 0; } }
 .unRingFx { position: fixed; z-index: 70; width: 40px; height: 40px; border: 6px solid var(--c); border-radius: 50%; transform: translate(-50%, -50%); animation: unringfx .8s ease-out forwards; pointer-events: none; }
 @keyframes unringfx { to { transform: translate(-50%, -50%) scale(9); opacity: 0; } }
+
+/* ---------- v3: ringan, mulus, pratinjau tumpukan ---------- */
+.ufx { position: fixed; pointer-events: none; z-index: 80; will-change: transform, opacity; }
+.uc.img { filter: none !important; border-radius: calc(var(--w) * .1); box-shadow: 0 3px 7px #000b; }
+.unHand .uc.img.ok { box-shadow: 0 0 0 2px #ffe14a, 0 0 14px #ffe14a99, 0 3px 7px #000b; }
+.unHand .uc.img.chain { box-shadow: 0 0 0 3px #7be08e, 0 0 18px #7be08ecc, 0 3px 7px #000b; }
+@keyframes unchainbob { to { margin-bottom: 8px; } }
+.unHand .uc.img.dim { filter: brightness(.5) saturate(.6) !important; }
+.unHand .uc.img.sel, .unSelRow .uc.img.sel { box-shadow: 0 0 0 3px #ffe14a, 0 0 18px #ffe14a, 0 3px 7px #000b; }
+.unHand .uc { will-change: transform; transition: transform .18s ease-out, filter .15s, margin .18s; }
+.unHand .uc.ok:hover, .unHand .uc.chain:hover { transform: translateY(calc(var(--ty, 0px) - 22px)) rotate(var(--rot, 0deg)) scale(1.06); z-index: 7; }
+.unHand .uc.dealt { animation: undeal2 .5s cubic-bezier(.2,.8,.3,1) backwards; }
+@keyframes undeal2 { from { transform: translate(0,-300px) rotate(-30deg) scale(.5); opacity: 0; } }
+.unSelRow { position: absolute; left: 0; right: 0; bottom: calc(100% - 4px); display: flex; justify-content: center; gap: 8px; pointer-events: none; z-index: 9; min-height: 0; }
+.unSelRow .uc { --w: 66px; pointer-events: auto; cursor: pointer; transform: none; margin: 0; }
+.unSelRow .uc.pop { animation: unselpop .28s cubic-bezier(.2,1.4,.4,1); }
+@keyframes unselpop { from { transform: translateY(70px) scale(.7); opacity: .3; } }
+.unSelRow .uc.sel::after { content: '✕'; position: absolute; right: -6px; top: -8px; width: 20px; height: 20px; line-height: 20px; text-align: center; border-radius: 50%; background: #111; color: #fff; font-size: 11px; border: 2px solid #ffe14a; }
+#uno.dk .unFelt { filter: none; background: radial-gradient(#6a2f84, #2a1240 72%); border-color: #4b2c63; box-shadow: 0 22px 0 #24122f, 0 45px 45px #000b, inset 0 0 40px #000a; }
+.unFelt { transition: none; }
+.unDirRing { display: none; }
+.unHand .uc.sel { transform: none; }
+.hasSel .unLog { visibility: hidden; }
+.unHint.you { animation: none; }

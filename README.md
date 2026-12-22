@@ -112,4 +112,9 @@ Tombol "Cara main" ada di menu awal, lobi, dan di dalam game (isi di `public/hel
 - Sisa 1 kartu: tombol **UNO!** muncul untuk pemainnya, dan tombol **DORR!** muncul di kursinya untuk pemain lain. Siapa yang menekan lebih dulu menang. Kena DORR = +1 kartu.
 - Kartu habis: tombol **UNO GAME!**. Kalau ada yang DORR duluan, pemain itu +2 kartu dan game lanjut. Kalau tidak ada yang DORR dalam jendela waktu, dia menang.
 - Pengaturan host: `unoBtn` (aktif/nonaktif) dan `unoWin` (3/4/6 detik).
-- Gambar kartu No Mercy ada di `public/cards/uno/nm/`.
+- Gambar kartu No Mercy ada di `public/cards/uno/nm/`. Semua gambar kartu berformat WebP (ringan).
+
+### Menumpuk kartu
+- Kartu pertama harus cocok dengan kartu di meja (warna atau angka/simbol sama).
+- Kartu berikutnya dalam satu tumpukan harus **berangka/bernilai sama** (warna bebas). Kartu terpilih naik ke baris di atas tangan dan kartu yang bisa ditumpuk menyala hijau.
+- Render permainan memakai diff per bagian (tidak membangun ulang seluruh layar), jadi lebih ringan.

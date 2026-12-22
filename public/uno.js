@@ -39,7 +39,7 @@ function cardImgKey(f, side, nm) {
 function card(f, o = {}) {
   const side0 = o.side || (state.u && state.u.side) || 'l';
   const key = cardImgKey(f, side0, o.nm);
-  if (key) return `<div class="uc img ${o.cls || ''}" style="${o.style || ''}" ${o.id != null ? `data-id="${o.id}"` : ''}><img src="cards/uno/${key.startsWith('n') && key !== 'nm' && o.nm ? 'nm/' + key.slice(1) : key}.png" alt="" draggable="false"></div>`;
+  if (key) return `<div class="uc img ${o.cls || ''}" style="${o.style || ''}" ${o.id != null ? `data-id="${o.id}"` : ''}><img src="cards/uno/${key.startsWith('n') && key !== 'nm' && o.nm ? 'nm/' + key.slice(1) : key}.webp" alt="" draggable="false"></div>`;
   const side = o.side || (state.u && state.u.side) || 'l';
   const dk = UDARK.includes(f.c) || (f.c === 'W' && side === 'd');
   const wild = f.c === 'W';
@@ -62,7 +62,7 @@ function unChain(prev, f) {
   const u = state.u;
   if (prev.c === 'W' || UTERM.includes(prev.v)) return false;
   if (u.pending) return dv(f.v) > 0 && dv(f.v) >= dv(prev.v);
-  return f.c === 'W' || f.c === prev.c || f.v === prev.v;
+  return f.v === prev.v;
 }
 const unSingle = (f) => f.v === 'RO' || f.v === 'WC';
 
@@ -72,13 +72,13 @@ function renderUno() {
   $('#uno').classList.toggle('dk', !!(s.u && s.u.side === 'd'));
   $('#unLobby').hidden = s.phase !== 'lobby';
   $('#unGame').hidden = s.phase === 'lobby';
-  if (s.phase === 'lobby') { UN.sel = []; UN.seen = new Set(); return unLobby(); }
+  if (s.phase === 'lobby') { UN.sel = []; UN.seen = new Set(); $('#unGame').dataset.sk = ''; return unLobby(); }
   document.querySelectorAll('.unModal').forEach((m) => { if (!UN.pick) m.remove(); });
   unGame();
 }
 
 const MODE_INFO = {
-  classic: { n: 'Classic', d: 'UNO klasik: cocokkan warna atau angka, habiskan kartumu.', pv: [['R', '7'], ['B', 'S'], ['W', 'W4']], rules: ['Kartu: angka 0-9, Lewati, Balik, +2, Wild, dan Wild +4.', 'Kartu berwarna/berangka sama boleh ditumpuk sekaligus.', 'Kartu +2 dan +4 bisa ditumpuk (bisa dimatikan).'] },
+  classic: { n: 'Classic', d: 'UNO klasik: cocokkan warna atau angka, habiskan kartumu.', pv: [['R', '7'], ['B', 'S'], ['W', 'W4']], rules: ['Kartu: angka 0-9, Lewati, Balik, +2, Wild, dan Wild +4.', 'Kartu pertama cocok dengan meja; lalu boleh tumpuk kartu berangka sama (warna bebas).', 'Kartu +2 dan +4 bisa ditumpuk (bisa dimatikan).'] },
   flip: { n: 'Flip', d: 'Dua sisi kartu. Kartu Flip membalik semuanya ke sisi gelap.', pv: [['R', 'F'], ['T', 'D5'], ['W', 'WC']], rules: ['Sisi terang = kartu Classic + Draw One (+1), Wild +2, dan Flip.', 'Sisi gelap: Draw Five (+5), Lewati Semua, Wild Draw Color.', 'Kartu Flip membalik semua kartu (tanganmu, tumpukan, dek).'] },
   nomercy: { n: 'No Mercy', d: 'Tanpa ampun! Denda menumpuk, kartu bisa sampai +10.', pv: [['R', 'D4'], ['W', 'W10'], ['B', 'DA']], rules: ['Tumpuk kartu draw (+2, +4, +6, +10) dengan nilai sama atau lebih besar.', 'Angka 7: tukar tangan. Angka 0: semua oper tangan.', 'Buang Semua, Lewati Semua, Wild Balik +4, Roulette Warna.', 'Ambil kartu sampai dapat yang cocok. 25 kartu = tersingkir.'] },
   mix: { n: 'Mix', d: 'Campur jenis kartu sesukamu: Classic, Flip, dan/atau No Mercy.', pv: [['R', '7'], ['T', 'F'], ['W', 'RO']], rules: ['Pilih jenis kartu yang ikut dimainkan.', 'Kalau Flip dan No Mercy digabung, kartu No Mercy tidak berubah saat dibalik.', 'Semua kartu bisa diambil tanpa batas (dek tak terbatas).'] },
@@ -99,7 +99,7 @@ function unLobby() {
       <ul class="unRules">${MODE_INFO[st.mode].rules.map((r) => `<li>${r}</li>`).join('')}</ul>
       <div class="unSet">
         <label class="${pure ? 'off' : ''}">Tumpuk kartu +2/+4 ${pure ? '(wajib di No Mercy)' : ''}${sel('stack', yn, pure ? 1 : st.stack, pure)}</label>
-        <label>Tumpuk kartu sama (angka/warna)${sel('multi', yn, st.multi)}</label>
+        <label>Tumpuk banyak kartu berangka sama${sel('multi', yn, st.multi)}</label>
         <label class="${pure ? 'off' : ''}">7 tukar &amp; 0 oper ${pure ? '(selalu aktif)' : nmIn ? '(kartu NM selalu)' : ''}${sel('sevenZero', yn, pure ? 1 : st.sevenZero, pure)}</label>
         <label class="${nmIn ? '' : 'off'}">Mercy Rule (25 kartu tersingkir)${sel('mercy', yn, st.mercy, !nmIn)}</label>
         <label>Tombol UNO &amp; DORR${sel('unoBtn', yn, st.unoBtn)}</label>
@@ -132,35 +132,77 @@ $('#unLobby').addEventListener('change', (e) => {
 
 const ORDC = ['R', 'B', 'Y', 'G', 'T', 'O', 'P', 'K', 'W'];
 const ORDV = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'S', 'R', 'SE', 'DA', 'F', 'D1', 'D2', 'D4', 'D5', 'D6', 'D10', 'W', 'W2', 'W4', 'WR4', 'W6', 'W10', 'RO', 'WC'];
+// ---------- render permainan (diff per bagian, tanpa membangun ulang seluruh layar) ----------
+const unSet = (el, html) => { if (el && el._h !== html) { el.innerHTML = html; el._h = html; } };
+UN.els = new Map(); UN.wst = {};
+function unWinStyle(kind, w) {
+  const k = kind + w.pid;
+  if (!UN.wst[k]) UN.wst[k] = `--dur:${w.total}ms;--dl:-${Math.max(0, w.total - w.ms)}ms`;
+  return UN.wst[k];
+}
+function unSkeleton() {
+  const g = $('#unGame'); if (g.dataset.sk === '1') return;
+  g.innerHTML = `<div class="unTop" id="unTopC"></div><div class="unBar"><i id="unBarI"></i></div>
+    <div class="unStage"><div class="unSeats" id="unSeatsC"></div>
+      <div class="unTable"><div class="unFelt"><div class="unPiles"><div class="unPile unDraw" id="unDraw"></div><div class="unPile unDisc" id="unDisc"></div></div></div></div>
+      <div class="unLbls" id="unLblsC"></div></div>
+    <div class="unLog" id="unLogC"></div>
+    <div class="unBottom"><div class="unSelRow" id="unSelRow"></div><div class="unAct" id="unActC"></div><div class="unHand" id="unHand"></div></div><div id="unOverC"></div>`;
+  g.dataset.sk = '1'; UN.els.clear(); UN.wst = {};
+}
+function unCardEl(c) {
+  let el = UN.els.get(c.id);
+  if (!el) { const t = document.createElement('div'); t.innerHTML = card(c.f, { nm: c.nm, id: c.id }); el = t.firstElementChild; el._side = state.u.side; UN.els.set(c.id, el); el.classList.add('dealt'); el.addEventListener('animationend', () => el.classList.remove('dealt', 'pop')); }
+  else if (el._side !== state.u.side) { const t = document.createElement('div'); t.innerHTML = card(c.f, { nm: c.nm, id: c.id }); const n = t.firstElementChild; n._side = state.u.side; el.replaceWith(n); n.addEventListener('animationend', () => n.classList.remove('dealt', 'pop')); UN.els.set(c.id, n); el = n; }
+  return el;
+}
+const unCanChain = (last, c) => !!state.u.cfg.multi && !unSingle(last.f) && !unSingle(c.f) && unChain(last.f, c.f);
 function unGame() {
   const s = state; const u = s.u; const me = unMe();
+  unSkeleton();
   const myTurn = s.phase === 'play' && u.turnId === s.you && !u.await;
   const hand = u.hand.slice().sort((a, b) => ORDC.indexOf(a.f.c) - ORDC.indexOf(b.f.c) || ORDV.indexOf(a.f.v) - ORDV.indexOf(b.f.v));
   UN.sel = UN.sel.filter((id) => hand.some((c) => c.id === id) && myTurn);
   const idx = s.players.findIndex((p) => p.id === s.you);
-  const opps = [...s.players.slice(idx + 1), ...s.players.slice(0, idx)].concat(me ? [] : []);
+  const opps = [...s.players.slice(idx + 1), ...s.players.slice(0, idx)];
   const tw = Math.min(740, innerWidth * 0.88); const th = Math.min(250, innerHeight * 0.38);
   const rx = tw / 2 + 4; const ry = th * 0.79 / 2 + 6;
   const dorrBtn = (p) => {
     const w = (u.uno && u.uno.pid === p.id) ? u.uno : (u.fin && u.fin.pid === p.id) ? u.fin : null;
     if (!w || p.id === s.you || s.phase !== 'play') return '';
-    return `<button class="unDorr ${u.fin ? 'game' : ''}" data-dorr="1" style="--dur:${w.total}ms;--dl:-${Math.max(0, w.total - w.ms)}ms">DORR!<i></i></button>`;
+    return `<button class="unDorr ${u.fin ? 'game' : ''}" data-dorr="1" style="${unWinStyle(u.fin ? 'f' : 'u', w)}">DORR!<i></i></button>`;
   };
-  const seatHtml = opps.map((p, i) => {
+  // kursi (tiap kursi di-cache sendiri)
+  const seatC = $('#unSeatsC'); const keep = new Set();
+  opps.forEach((p, i) => {
+    keep.add(p.id);
     const t = (i + 1) / (opps.length + 1);
     const dx = -rx * Math.cos(Math.PI * t); const dy = -ry * Math.sin(Math.PI * t);
-    return `<div class="unSeat ${p.id === u.turnId && s.phase === 'play' ? 'turn' : ''} ${p.elim || p.gone ? 'out' : ''} ${p.n === 1 && !p.elim ? 'uno' : ''}" data-pid="${p.id}" style="left:calc(50% + ${dx.toFixed(0)}px);top:calc(62% + ${dy.toFixed(0)}px)"><div class="sprite">${avatar(p.color, i + 1, p.elim)}</div><div class="tag">${esc(p.name)}</div><div class="meta"><span class="backs">${'<i></i>'.repeat(Math.min(p.n, 8))}</span> ${p.elim ? 'tersingkir' : p.gone ? 'keluar' : p.n + ' kartu'} </div>${s.wins[p.id] ? `<span class="badge">🏆${s.wins[p.id]}</span>` : ''}${dorrBtn(p)}</div>`;
-  }).join('');
-  const left = deadline ? Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) : 0;
-  const topC = u.color;
+    const cls = `unSeat ${p.id === u.turnId && s.phase === 'play' ? 'turn' : ''} ${p.elim || p.gone ? 'out' : ''} ${p.n === 1 && !p.elim ? 'uno' : ''}`;
+    const inner = `<div class="sprite">${avatar(p.color, i + 1, p.elim)}</div><div class="tag">${esc(p.name)}</div><div class="meta"><span class="backs">${'<i></i>'.repeat(Math.min(p.n, 8))}</span> ${p.elim ? 'tersingkir' : p.gone ? 'keluar' : p.n + ' kartu'} </div>${s.wins[p.id] ? `<span class="badge">🏆${s.wins[p.id]}</span>` : ''}${dorrBtn(p)}`;
+    let el = seatC.querySelector(`[data-pid="${p.id}"]`);
+    if (!el) { el = document.createElement('div'); el.dataset.pid = p.id; seatC.appendChild(el); }
+    el.className = cls; el.style.left = `calc(50% + ${dx.toFixed(0)}px)`; el.style.top = `calc(62% + ${dy.toFixed(0)}px)`;
+    unSet(el, inner);
+  });
+  [...seatC.children].forEach((el) => { if (!keep.has(el.dataset.pid)) el.remove(); });
+  // tumpukan
+  const topC = u.color; const needDraw = myTurn && !u.drawnId;
+  const dr = $('#unDraw'); dr.classList.toggle('can', needDraw);
+  unSet(dr, `${cardBack({ style: 'transform:rotate(-4deg) translate(3px,3px)' })}${cardBack()}`);
   const pile = u.pile.map((c, i) => card(c.f, { nm: c.nm, id: 'p' + c.id, style: `position:absolute;transform:rotate(${i === u.pile.length - 1 ? 0 : ((c.id * 37) % 60) - 30}deg) translate(${((c.id * 13) % 14) - 7}px,${((c.id * 7) % 10) - 5}px)` })).join('');
-  const needDraw = myTurn && !u.drawnId;
-  const ov = hand.length > 8 ? -Math.min(46, Math.round((hand.length - 8) * 3 + 18)) : -14;
-  const mid = (hand.length - 1) / 2; const step = Math.min(4, 36 / Math.max(1, hand.length));
-  const handHtml = hand.map((c, i) => `${card(c.f, { nm: c.nm, id: c.id, cls: `${c.ok ? 'ok' : myTurn ? 'dim' : ''} ${UN.sel.includes(c.id) ? 'sel' : ''} ${UN.seen.has(c.id) ? '' : 'dealt'}`, style: `--rot:${((i - mid) * step).toFixed(1)}deg;--ty:${(Math.pow(i - mid, 2) * 0.8).toFixed(1)}px;animation-delay:${UN.seen.size ? 0 : i * 55}ms` })}`).join('');
-  hand.forEach((c) => UN.seen.add(c.id));
+  unSet($('#unDisc'), `${topC ? `<i class="unGlow" style="--c:${UC[topC]}"></i>` : ''}${pile}`);
+  const modeName = { classic: 'Classic', flip: 'Flip', nomercy: 'No Mercy', mix: 'Mix' }[s.settings.mode];
+  const colName = topC ? UCN[topC] : '?';
+  unSet($('#unLblsC'), `<div><span class="inf">∞ tak terbatas</span></div><div>${topC ? `<span class="unColor" style="--c:${UC[topC]}">${colName}</span>` : ''}${u.pending ? `<span class="unPend">+${u.pending.n}</span>` : ''}</div>`);
+  unSet($('#unTopC'), `<span class="unChip"><b>${modeName}</b>${u.cfg.flip ? ` · sisi ${u.side === 'l' ? 'terang ☀' : 'gelap ☾'}` : ''}</span><span class="unChip">Arah ${u.dir === 1 ? '↻' : '↺'}</span><span class="unChip" id="unTimer">⏱ ${Math.ceil(deadline ? Math.max(0, (deadline - Date.now()) / 1000) : 0)}s</span><span style="margin-left:auto"></span><button class="ub" id="unHelp2">❓ Cara main</button><button class="ub" id="unQuit">Keluar</button>`);
+  $('#unGame').classList.toggle('hasSel', UN.sel.length > 0);
+  unSet($('#unLogC'), u.log.slice(-3).map((l) => `<div>${esc(l)}</div>`).join(''));
+  // petunjuk + tombol
   let hint;
   const myUno = s.phase === 'play' && u.uno && u.uno.pid === s.you; const myFin = s.phase === 'play' && u.fin && u.fin.pid === s.you;
+  const lastSel = UN.sel.length ? hand.find((c) => c.id === UN.sel[UN.sel.length - 1]) : null;
+  const moreN = lastSel ? hand.filter((c) => !UN.sel.includes(c.id) && unCanChain(lastSel, c)).length : 0;
   if (s.phase === 'over') hint = '';
   else if (myFin) hint = 'KARTU HABIS! Tekan UNO GAME sebelum kena DORR!';
   else if (u.fin) hint = `${esc(unPl(u.fin.pid).name)} kartunya habis! Tekan DORR sebelum dia UNO GAME!`;
@@ -168,27 +210,46 @@ function unGame() {
   else if (u.uno && !myTurn) hint = `${esc(unPl(u.uno.pid).name)} sisa 1 kartu! Tekan DORR!`;
   else if (u.await && u.await.pid === s.you) hint = '🎰 Pilih warna!';
   else if (u.await) hint = `${esc(unPl(u.await.pid).name)} sedang memilih warna…`;
-  else if (myTurn) hint = u.pending ? `Tumpuk kartu +${u.pending.last}${u.pending.last < 10 ? ' atau lebih' : ''}, atau ambil ${u.pending.n} kartu` : u.drawnId ? 'Mainkan kartu yang baru kamu ambil, atau lewati' : UN.sel.length ? 'Tekan Mainkan, atau tambah kartu yang cocok' : 'Giliranmu! Pilih kartu yang cocok atau ambil kartu';
+  else if (myTurn) hint = u.pending ? `Tumpuk kartu +${u.pending.last}${u.pending.last < 10 ? ' atau lebih' : ''}, atau ambil ${u.pending.n} kartu` : u.drawnId ? 'Mainkan kartu yang baru kamu ambil, atau lewati' : UN.sel.length ? (moreN ? `Ada ${moreN} kartu berangka sama yang bisa ditumpuk. Tekan Mainkan kalau sudah cukup` : 'Tekan Mainkan') : 'Giliranmu! Pilih kartu yang cocok atau ambil kartu';
   else hint = `Giliran ${esc(unPl(u.turnId)?.name || '')}`;
   const act = [];
-  const bar = (w) => `style="--dur:${w.total}ms;--dl:-${Math.max(0, w.total - w.ms)}ms"`;
-  if (myUno) act.push(`<button class="unUnoBtn" id="unUno" ${bar(u.uno)}>UNO!<i></i></button>`);
-  if (myFin) act.push(`<button class="unUnoBtn game" id="unUnoGame" ${bar(u.fin)}>UNO GAME!<i></i></button>`);
-  if (myTurn && UN.sel.length) act.push(`<button class="ub go" id="unPlay">Mainkan ${UN.sel.length > 1 ? UN.sel.length + ' kartu' : ''}</button><button class="ub" id="unClear">Batal</button>`);
+  const bar = (k, w) => `style="${unWinStyle(k, w)}"`;
+  if (myUno) act.push(`<button class="unUnoBtn" id="unUno" ${bar('u', u.uno)}>UNO!<i></i></button>`);
+  if (myFin) act.push(`<button class="unUnoBtn game" id="unUnoGame" ${bar('f', u.fin)}>UNO GAME!<i></i></button>`);
+  if (myTurn && UN.sel.length) act.push(`<button class="ub go" id="unPlay">Mainkan${UN.sel.length > 1 ? ' ' + UN.sel.length + ' kartu' : ''}</button><button class="ub" id="unClear">Batal</button>`);
   if (myTurn && u.pending) act.push(`<button class="ub red" id="unTake">Ambil +${u.pending.n}</button>`);
-  else if (needDraw) act.push('<button class="ub" id="unDrawBtn">Ambil kartu</button>');
+  else if (needDraw && !UN.sel.length) act.push('<button class="ub" id="unDrawBtn">Ambil kartu</button>');
   if (myTurn && u.drawnId) act.push('<button class="ub" id="unPass">Lewati</button>');
-  const modeName = { classic: 'Classic', flip: 'Flip', nomercy: 'No Mercy', mix: 'Mix' }[s.settings.mode];
-  const colName = topC ? UCN[topC] : '?';
-  const over = s.phase === 'over' ? unOver() : '';
-  $('#unGame').innerHTML = `<div class="unTop"><span class="unChip"><b>${modeName}</b>${u.cfg.flip ? ` · sisi ${u.side === 'l' ? 'terang ☀' : 'gelap ☾'}` : ''}</span><span class="unChip">Arah ${u.dir === 1 ? '↻' : '↺'}</span><span class="unChip" id="unTimer">⏱ ${left}s</span><span style="margin-left:auto"></span><button class="ub" id="unHelp2">❓ Cara main</button><button class="ub" id="unQuit">Keluar</button></div>
-    <div class="unBar"><i id="unBarI" style="width:${Math.min(100, (left / s.settings.turnTime) * 100)}%"></i></div>
-    <div class="unStage"><div class="unSeats">${seatHtml}</div>
-      <div class="unTable"><div class="unFelt"><div class="unPiles"><div class="unPile unDraw ${needDraw ? 'can' : ''}" id="unDraw">${cardBack({ style: 'transform:rotate(-4deg) translate(3px,3px)' })}${cardBack()}</div>
-      <div class="unPile unDisc" id="unDisc">${topC ? `<i class="unGlow" style="--c:${UC[topC]}"></i>` : ''}${pile}</div></div></div></div>
-      <div class="unLbls"><div><span class="inf">∞ tak terbatas</span></div><div>${topC ? `<span class="unColor" style="--c:${UC[topC]}">${colName}</span>` : ''}${u.pending ? `<span class="unPend">+${u.pending.n}</span>` : ''}</div></div></div>
-    <div class="unLog">${u.log.slice(-3).map((l) => `<div>${esc(l)}</div>`).join('')}</div>
-    <div class="unBottom"><div class="unAct">${hint ? `<span class="unHint ${myTurn ? 'you' : ''}">${hint}</span>` : ''}${act.join('')}</div><div class="unHand" id="unHand" style="--ov:${ov}px">${handHtml}</div></div>${over}`;
+  if (!u.uno && !u.fin) { UN.wst = {}; }
+  unSet($('#unActC'), `${hint ? `<span class="unHint ${myTurn ? 'you' : ''}">${hint}</span>` : ''}${act.join('')}`);
+  // tangan: elemen dipakai ulang (animasi mulus), kartu terpilih pindah ke baris sendiri
+  const handC = $('#unHand'); const rowC = $('#unSelRow');
+  const rest = hand.filter((c) => !UN.sel.includes(c.id));
+  const n = rest.length; const mid = (n - 1) / 2; const stp = Math.min(4, 36 / Math.max(1, n));
+  handC.style.setProperty('--ov', (n > 8 ? -Math.min(46, Math.round((n - 8) * 3 + 18)) : -14) + 'px');
+  const live = new Set(hand.map((c) => c.id));
+  for (const [id, el] of UN.els) if (!live.has(id)) { el.remove(); UN.els.delete(id); }
+  let nNew = 0;
+  rest.forEach((c, i) => {
+    const el = unCardEl(c);
+    if (el.classList.contains('dealt')) el.style.animationDelay = (UN.seen.size ? 0 : (nNew++) * 55) + 'ms';
+    const chain = lastSel && unCanChain(lastSel, c);
+    const ok = myTurn && (lastSel ? chain : c.ok);
+    el.className = `uc ${el.classList.contains('img') ? 'img' : ''} ${el.classList.contains('nm') ? 'nm' : ''} ${el.classList.contains('wild') ? 'wild' : ''} ${el.classList.contains('dk') ? 'dk' : ''} ${ok ? 'ok' : myTurn ? 'dim' : ''} ${chain ? 'chain' : ''} ${el.classList.contains('dealt') ? 'dealt' : ''}`.replace(/\s+/g, ' ');
+    el.style.setProperty('--rot', ((i - mid) * stp).toFixed(1) + 'deg'); el.style.setProperty('--ty', (Math.pow(i - mid, 2) * 0.8).toFixed(1) + 'px');
+    if (handC.children[i] !== el) handC.insertBefore(el, handC.children[i] || null);
+  });
+  while (handC.children.length > rest.length) handC.lastElementChild.remove();
+  UN.sel.forEach((id, i) => {
+    const c = hand.find((x) => x.id === id); const el = unCardEl(c);
+    if (el.parentNode !== rowC) el.classList.add('pop');
+    el.className = `uc ${el.classList.contains('img') ? 'img' : ''} ${el.classList.contains('nm') ? 'nm' : ''} ${el.classList.contains('wild') ? 'wild' : ''} ${el.classList.contains('dk') ? 'dk' : ''} sel ${el.classList.contains('pop') ? 'pop' : ''}`.replace(/\s+/g, ' ');
+    el.style.removeProperty('--rot'); el.style.removeProperty('--ty'); el.style.animationDelay = '0ms';
+    if (rowC.children[i] !== el) rowC.insertBefore(el, rowC.children[i] || null);
+  });
+  while (rowC.children.length > UN.sel.length) rowC.lastElementChild.remove();
+  hand.forEach((c) => UN.seen.add(c.id));
+  unSet($('#unOverC'), s.phase === 'over' ? unOver() : '');
   if (u.await && u.await.pid === s.you && !UN.pick) unPickColor('Roulette Warna! Pilih warna. Kamu akan mengambil kartu sampai dapat warna itu.', (c) => socket.emit('u', { a: 'color', color: c }));
   if (s.phase === 'over' && !UN.over) { UN.over = true; setTimeout(() => confetti(5000, 1.5), 900); }
   if (s.phase !== 'over') UN.over = false;
@@ -219,7 +280,7 @@ function unPickTarget(cb) {
 function unSend() {
   const u = state.u; const cards = UN.sel.map((id) => u.hand.find((c) => c.id === id)); if (!cards.length) return;
   const last = cards[cards.length - 1]; const ids = [...UN.sel];
-  const go = (extra) => { UN.sel = []; socket.emit('u', { a: 'play', ids, ...extra }); };
+  const go = (extra) => { UN.rects = { t: Date.now(), r: ids.map((id) => { const el = UN.els.get(id); const r = el && el.getBoundingClientRect(); return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; }) }; UN.sel = []; socket.emit('u', { a: 'play', ids, ...extra }); };
   if (last.f.c === 'W' && last.f.v !== 'RO') return unPickColor('Pilih warna berikutnya', (c) => go({ color: c }));
   if (last.sw && u.hand.length > cards.length) return unPickTarget((t) => go({ target: t }));
   go({});
@@ -228,7 +289,7 @@ function unClickCard(id) {
   const u = state.u; const c = u.hand.find((x) => x.id === id); if (!c) return;
   if (state.phase !== 'play' || u.turnId !== state.you || u.await) return;
   const i = UN.sel.indexOf(id);
-  if (i >= 0) { if (i === UN.sel.length - 1) return unSend(); UN.sel = UN.sel.slice(0, i); tone('click'); return renderUno(); }
+  if (i >= 0) { UN.sel = UN.sel.slice(0, i); tone('click'); return renderUno(); }
   if (!UN.sel.length) { if (!c.ok) return tone('alarm'); UN.sel = [id]; }
   else {
     const prev = u.hand.find((x) => x.id === UN.sel[UN.sel.length - 1]);
@@ -242,7 +303,7 @@ function unClickCard(id) {
   renderUno();
 }
 $('#unGame').addEventListener('click', (e) => {
-  const cardEl = e.target.closest('#unHand .uc'); if (cardEl) return unClickCard(+cardEl.dataset.id);
+  const cardEl = e.target.closest('#unHand .uc, #unSelRow .uc'); if (cardEl) return unClickCard(+cardEl.dataset.id);
   const db = e.target.closest('.unDorr'); if (db) return socket.emit('u', { a: 'dorr' });
   const b = e.target.closest('button, #unDraw'); if (!b) return;
   const id = b.id;
@@ -265,76 +326,198 @@ setInterval(() => {
 }, 250);
 
 // ---------- efek ----------
-const unFxLayer = () => document.body;
-function unPos(pid) {
-  const el = pid === state.you ? document.querySelector('#unHand') : document.querySelector(`.unSeat[data-pid="${pid}"]`);
-  const r = el ? el.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 2, width: 0, height: 0 };
-  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-}
-const unCenter = () => { const el = document.querySelector('#unDisc'); const r = el ? el.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 2, width: 0, height: 0 }; return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
-const unDrawPos = () => { const el = document.querySelector('#unDraw'); const r = el ? el.getBoundingClientRect() : { left: innerWidth / 2 - 100, top: innerHeight / 2, width: 0, height: 0 }; return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
-function unPop(text, o = {}) {
-  const d = document.createElement('div'); d.className = 'unPop'; d.textContent = text;
-  const p = o.at || { x: innerWidth / 2, y: innerHeight * 0.4 };
-  d.style.cssText = `left:${p.x}px;top:${p.y}px;--c:${o.c || '#ffe14a'};--s:${o.s || 54}px`;
-  document.body.appendChild(d); setTimeout(() => d.remove(), 1500);
-}
-function unFly(html, from, to, ms = 520, rot = 0) {
-  const d = document.createElement('div'); d.className = 'unFly'; d.innerHTML = html;
-  const w = 70; d.style.cssText = `left:${from.x - w / 2}px;top:${from.y - w * 0.75}px;--w:${w}px`;
+const unRect = (el) => { const r = el ? el.getBoundingClientRect() : null; return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height } : { x: innerWidth / 2, y: innerHeight / 2, w: 0, h: 0 }; };
+const unPos = (pid) => unRect(pid === state.you ? document.querySelector('#unHand') : document.querySelector(`.unSeat[data-pid="${pid}"] .sprite`) || document.querySelector(`.unSeat[data-pid="${pid}"]`));
+const unCenter = () => unRect(document.querySelector('#unDisc'));
+const unDrawPos = () => unRect(document.querySelector('#unDraw'));
+const unAdd = (d, ms) => { document.body.appendChild(d); if (ms) setTimeout(() => d.remove(), ms); return d; };
+function unLayer(css, ms) { const d = document.createElement('div'); d.className = 'ufx'; d.style.cssText = css; return unAdd(d, ms); }
+function unArc(html, from, to, o = {}) {
+  const w = o.w || 80; const d = document.createElement('div'); d.className = 'ufx';
+  d.style.cssText = `left:${from.x - w / 2}px;top:${from.y - w * 0.75}px`; d.innerHTML = html;
   const c = d.firstElementChild; if (c) c.style.setProperty('--w', w + 'px');
+  const dx = to.x - from.x, dy = to.y - from.y; const lift = o.lift != null ? o.lift : -Math.min(150, Math.hypot(dx, dy) * 0.3);
   document.body.appendChild(d);
-  d.animate([{ transform: 'translate(0,0) rotate(0deg) scale(.8)', opacity: 0.9 }, { transform: `translate(${to.x - from.x}px,${to.y - from.y}px) rotate(${rot}deg) scale(1.1)`, opacity: 1 }], { duration: ms, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'forwards' });
-  setTimeout(() => d.remove(), ms + 30);
+  const an = d.animate([
+    { transform: `translate(0,0) rotate(${o.r0 || 0}deg) scale(${o.s0 || 0.7})`, opacity: 0 },
+    { transform: `translate(${dx * 0.5}px,${dy * 0.5 + lift}px) rotate(${(o.r || 0) * 0.5}deg) scale(${o.sm || 1.2})`, opacity: 1, offset: 0.45 },
+    { transform: `translate(${dx}px,${dy}px) rotate(${o.r || 0}deg) scale(${o.s1 || 1})`, opacity: o.fade ? 0.9 : 1 }],
+  { duration: o.ms || 460, delay: o.delay || 0, easing: 'cubic-bezier(.25,.75,.35,1)', fill: 'both' });
+  an.onfinish = () => { d.remove(); if (o.land) o.land(); };
+  return d;
 }
-function unRing(at, c) { const d = document.createElement('div'); d.className = 'unRingFx'; d.style.cssText = `left:${at.x}px;top:${at.y}px;--c:${c}`; document.body.appendChild(d); setTimeout(() => d.remove(), 900); }
-function unBang(at) {
-  const d = document.createElement('div'); d.className = 'unBang'; d.style.cssText = `left:${at.x}px;top:${at.y}px`;
-  d.innerHTML = '<b></b>' + Array.from({ length: 12 }, (_, i) => `<i style="--a:${i * 30}deg"></i>`).join('');
-  document.body.appendChild(d); setTimeout(() => d.remove(), 800);
+function unSparks(at, cols, n = 14, dist = 120, ms = 700) {
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + Math.random() * 0.4, r = dist * (0.5 + Math.random() * 0.5), s = 5 + Math.random() * 7;
+    const d = unLayer(`left:${at.x}px;top:${at.y}px;width:${s}px;height:${s}px;background:${cols[i % cols.length]};border-radius:${i % 3 ? '50%' : '2px'}`, ms + 80);
+    d.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: `translate(${Math.cos(a) * r}px,${Math.sin(a) * r + 24}px) scale(.2) rotate(240deg)`, opacity: 0 }], { duration: ms * (0.7 + Math.random() * 0.4), easing: 'cubic-bezier(.1,.7,.3,1)', fill: 'forwards' });
+  }
 }
-function unShake() { const g = $('#unGame'); g.classList.remove('unShake'); void g.offsetWidth; g.classList.add('unShake'); }
-function unFlash(c) { const d = document.createElement('div'); d.className = 'unFlash'; d.style.setProperty('--c', c); document.body.appendChild(d); setTimeout(() => d.remove(), 800); }
+function unRingAt(at, c, size = 260, n = 2, w = 5) {
+  for (let i = 0; i < n; i++) {
+    const d = unLayer(`left:${at.x}px;top:${at.y}px;width:40px;height:40px;border:${w}px solid ${c};border-radius:50%`, 900 + i * 120);
+    d.animate([{ transform: 'translate(-50%,-50%) scale(.3)', opacity: 0.95 }, { transform: `translate(-50%,-50%) scale(${size / 40})`, opacity: 0 }], { duration: 650, delay: i * 110, easing: 'cubic-bezier(.1,.8,.3,1)', fill: 'both' });
+  }
+}
+function unBurst(text, c1, at, size = 190, hold = 900, tc = '#fff') {
+  const n = 14, pts = [];
+  for (let i = 0; i < n * 2; i++) { const r = i % 2 ? 39 : 50, a = (i / (n * 2)) * Math.PI * 2; pts.push((50 + r * Math.cos(a)).toFixed(1) + ',' + (50 + r * Math.sin(a)).toFixed(1)); }
+  const lines = text.split('\n'); const fs = Math.min(24, 118 / Math.max(...lines.map((l) => l.length)) * 1.15);
+  const d = unLayer(`left:${at.x - size / 2}px;top:${at.y - size / 2}px;width:${size}px;height:${size}px;z-index:85`, hold + 700);
+  d.innerHTML = `<svg viewBox="0 0 100 100" width="100%" height="100%" style="overflow:visible"><polygon points="${pts.join(' ')}" fill="#000" transform="translate(2 3.5)" opacity=".45"/><polygon points="${pts.join(' ')}" fill="${c1}" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><polygon points="${pts.slice(0, 40).join(' ')}" fill="none"/>${lines.map((l, i) => `<text x="50" y="${50 + (i - (lines.length - 1) / 2) * fs * 1.05 + fs * 0.35}" text-anchor="middle" font-family="Arial Black,Impact,sans-serif" font-weight="900" font-size="${fs}" fill="${tc}" stroke="#000" stroke-width="${fs * 0.2}" paint-order="stroke" stroke-linejoin="round">${esc(l)}</text>`).join('')}</svg>`;
+  const r0 = (Math.random() - 0.5) * 16;
+  d.animate([{ transform: `scale(0) rotate(${r0 - 40}deg)`, opacity: 0 }, { transform: `scale(1.22) rotate(${r0}deg)`, opacity: 1, offset: 0.18 }, { transform: `scale(.97) rotate(${r0}deg)`, offset: 0.3 }, { transform: `scale(1.03) rotate(${r0}deg)`, offset: 0.6 }, { transform: `scale(1) rotate(${r0}deg)`, opacity: 1, offset: 0.85 }, { transform: `scale(1.35) rotate(${r0 + 6}deg)`, opacity: 0 }], { duration: hold + 600, fill: 'forwards' });
+}
+function unTag(text, c, at, s = 40) { // teks pendek melayang, hanya untuk info angka
+  const d = unLayer(`left:${at.x}px;top:${at.y}px;font:900 ${s}px 'Arial Black',Impact,sans-serif;color:${c};-webkit-text-stroke:${s * 0.09}px #000;paint-order:stroke fill;white-space:nowrap;z-index:84`, 1300); d.textContent = text;
+  d.animate([{ transform: 'translate(-50%,-30%) scale(.3)', opacity: 0 }, { transform: 'translate(-50%,-90%) scale(1.15)', opacity: 1, offset: 0.25 }, { transform: 'translate(-50%,-170%) scale(1)', opacity: 0 }], { duration: 1200, easing: 'ease-out', fill: 'forwards' });
+}
+function unFlash(c, a = 0.4) { const d = unLayer(`inset:0;background:${c};z-index:59`, 600); d.animate([{ opacity: a }, { opacity: 0 }], { duration: 520, fill: 'forwards' }); }
+function unShake(p = 1, ms = 420) {
+  const g = $('#unGame'); if (!g) return; const k = [];
+  for (let i = 0; i < 9; i++) { const f = 1 - i / 9; k.push({ transform: `translate(${(Math.random() - 0.5) * 22 * p * f}px,${(Math.random() - 0.5) * 16 * p * f}px)` }); }
+  k.push({ transform: 'none' }); g.animate(k, { duration: ms });
+}
+function unSeatHit(pid, c) {
+  const el = pid === state.you ? document.querySelector('#unHand') : document.querySelector(`.unSeat[data-pid="${pid}"] .sprite`); if (!el) return;
+  el.animate([{ transform: 'none' }, { transform: 'translate(-12px,3px) rotate(-4deg)', offset: 0.15 }, { transform: 'translate(10px,-3px) rotate(3deg)', offset: 0.3 }, { transform: 'translate(-6px,2px)', offset: 0.5 }, { transform: 'translate(3px,0)', offset: 0.7 }, { transform: 'none' }], { duration: 560 });
+  const at = unRect(el); unRingAt(at, c, 170, 1, 4);
+}
+function unVignette(c, ms = 900, a = 0.9) {
+  const d = unLayer(`inset:0;z-index:58;box-shadow:inset 0 0 110px 26px ${c}`, ms + 80);
+  d.animate([{ opacity: 0 }, { opacity: a, offset: 0.2 }, { opacity: 0.25, offset: 0.5 }, { opacity: a, offset: 0.75 }, { opacity: 0 }], { duration: ms, fill: 'forwards' });
+}
+function unSpot(pid, c, ms) {
+  const at = unPos(pid);
+  const d = unLayer(`inset:0;z-index:57;background:radial-gradient(circle at ${at.x}px ${at.y}px,transparent 0 80px,${c}22 150px,#000a 75%)`, ms + 80);
+  d.animate([{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 0.6, offset: 0.5 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: ms, fill: 'forwards' });
+}
+function unThud() { const el = $('#unDisc'); if (el) el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.09)', offset: 0.3 }, { transform: 'scale(1)' }], { duration: 260 }); }
+const unColHex = (f) => UC[f.c === 'W' ? (state.u.color || 'W') : f.c] || '#fff';
+function unStamp(pid, svg, c) {
+  const at = unPos(pid); const d = unLayer(`left:${at.x - 45}px;top:${at.y - 45}px;width:90px;height:90px;z-index:84;filter:drop-shadow(0 4px 0 #000a)`, 1200); d.innerHTML = svg;
+  d.animate([{ transform: 'scale(2.6) rotate(-25deg)', opacity: 0 }, { transform: 'scale(.9) rotate(4deg)', opacity: 1, offset: 0.25 }, { transform: 'scale(1) rotate(0)', offset: 0.35 }, { transform: 'scale(1)', opacity: 1, offset: 0.8 }, { transform: 'scale(1.3)', opacity: 0 }], { duration: 1100, fill: 'forwards' });
+}
+const SVG_BAN = '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="#0008" stroke="#e53935" stroke-width="12"/><path d="M22 78L78 22" stroke="#e53935" stroke-width="12" stroke-linecap="round"/></svg>';
+function unRevRing(dir) {
+  const t = unRect(document.querySelector('.unFelt')); const S = Math.min(t.w, 560) * 0.82;
+  const d = unLayer(`left:${t.x - S / 2}px;top:${t.y - S / 2}px;width:${S}px;height:${S}px;z-index:56`, 1400);
+  d.style.transform = 'scaleY(.5)';
+  d.innerHTML = `<svg viewBox="0 0 100 100" width="100%" height="100%" style="overflow:visible"><g fill="none" stroke="#4fc3f7" stroke-width="7" stroke-linecap="round"><path d="M50 8A42 42 0 0 1 92 50"/><path d="M50 92A42 42 0 0 1 8 50"/></g><path d="M84 36L98 54L78 56Z" fill="#4fc3f7"/><path d="M16 64L2 46L22 44Z" fill="#4fc3f7"/></svg>`;
+  const sv = d.firstElementChild; sv.style.filter = 'drop-shadow(0 0 6px #4fc3f7)';
+  sv.animate([{ transform: 'rotate(0)', opacity: 0 }, { opacity: 1, offset: 0.2 }, { transform: `rotate(${dir * 330}deg)`, opacity: 1, offset: 0.7 }, { transform: `rotate(${dir * 420}deg)`, opacity: 0 }], { duration: 1200, easing: 'cubic-bezier(.3,.6,.3,1)', fill: 'forwards' });
+}
 function unFx(e) {
-  const u = state && state.u;
-  switch (e.type.slice(3)) {
-    case 'deal': tone('shuffle'); unPop('UNO!', { s: 96, c: '#ffe14a' }); break;
+  const k = e.type.slice(3);
+  switch (k) {
+    case 'deal': {
+      tone('shuffle'); const from = unDrawPos(); const ps = state.players.filter((p) => !p.gone);
+      ps.forEach((p, i) => { for (let j = 0; j < 3; j++) unArc(cardBack(), from, unPos(p.id), { w: 56, ms: 380, delay: i * 130 + j * 70, lift: -40, r: (j - 1) * 14, fade: true }); });
+      const dr = $('#unDraw'); if (dr) dr.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-5deg) scale(1.05)' }, { transform: 'rotate(4deg)' }, { transform: 'rotate(0)' }], { duration: 500 });
+      break;
+    }
     case 'play': {
-      const from = unPos(e.pid); const to = unCenter();
-      e.cards.forEach((c, i) => setTimeout(() => { unFly(card(c.f, { nm: c.nm }), from, to, 420, (i - e.cards.length / 2) * 12); tone('card'); }, i * 110));
-      if (e.cards.length > 1) setTimeout(() => unPop(`×${e.cards.length}`, { at: to, s: 46, c: '#7be08e' }), 200);
+      const to = unCenter(); const mine = e.pid === state.you && UN.rects && Date.now() - UN.rects.t < 4000 ? UN.rects.r : null;
+      const fromD = unPos(e.pid);
+      e.cards.forEach((c, i) => {
+        const from = mine && mine[i] ? mine[i] : { x: fromD.x + (i - e.cards.length / 2) * 14, y: fromD.y };
+        const last = i === e.cards.length - 1; const col = unColHex(c.f);
+        unArc(card(c.f, { nm: c.nm }), from, { x: to.x + (i - (e.cards.length - 1) / 2) * 5, y: to.y }, { w: 86, ms: 430, delay: i * 120, r: (i - e.cards.length / 2) * 9 + (Math.random() * 14 - 7), s0: 0.8, sm: 1.25, land: () => { tone('card'); unThud(); unRingAt(to, col, last ? 190 : 120, 1, 4); unSparks(to, [col, '#fff'], last ? 12 : 6, last ? 110 : 70, 520); } });
+      });
+      if (e.cards.length > 1) setTimeout(() => unTag(`×${e.cards.length}`, '#7be08e', { x: to.x, y: to.y - 20 }, 38), 150 + e.cards.length * 100);
       break;
     }
     case 'draw': {
-      const to = unPos(e.pid); const from = unDrawPos();
-      for (let i = 0; i < Math.min(e.n, 8); i++) setTimeout(() => { unFly(cardBack(), from, to, 380, 20); if (i < 3) tone('shuffle'); }, i * 90);
+      const from = unDrawPos(), to = unPos(e.pid); const n = Math.min(e.n, 6);
+      for (let i = 0; i < n; i++) unArc(cardBack(), from, to, { w: 72, ms: 420, delay: i * 85, r: 12 + i * 3, lift: -50, land: () => { tone('shuffle'); } });
+      if (e.n >= 3) setTimeout(() => unTag(`+${e.n}`, '#ff6a5a', to, 30 + Math.min(e.n, 10) * 2), 200);
       break;
     }
-    case 'pen': { if (e.n) { unPop(`+${e.n}`, { at: unPos(e.pid), s: 80, c: '#ff5a4a' }); unFlash('#ff2a1a'); unShake(); tone('alarm'); } break; }
-    case 'stack': unPop(`DENDA ${e.n}!`, { s: 70, c: '#ff8a3a' }); tone('point'); break;
-    case 'rev': unPop('BALIK ARAH!', { s: 60, c: '#4fc3f7' }); tone('throw'); break;
-    case 'skip': if (e.all) unPop('SEMUA DILEWATI!', { s: 56, c: '#ff9a3c' }); else unPop('LEWATI!', { at: unPos(e.pid), s: 42, c: '#ff9a3c' }); tone('accuse'); break;
+    case 'pen': { if (e.n) { const at = unPos(e.pid); setTimeout(() => unSeatHit(e.pid, '#ff4a3a'), 250); if (e.n >= 4) { unFlash('#ff2a1a', 0.18); tone('alarm'); } if (e.n >= 8) unShake(1, 500); } break; }
+    case 'stack': { const pe = document.querySelector('.unPend'); if (pe) pe.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.5)', offset: 0.3 }, { transform: 'scale(1)' }], { duration: 400 }); unRingAt(unCenter(), '#ff8a3a', 230, 2, 5); tone('point'); break; }
+    case 'rev': unRevRing(e.dir === 1 ? 1 : -1); tone('throw'); break;
+    case 'skip': {
+      if (e.all) { state.players.filter((p) => p.id !== state.you).forEach((p, i) => setTimeout(() => unStamp(p.id, SVG_BAN), i * 90)); }
+      else unStamp(e.pid, SVG_BAN);
+      tone('accuse'); break;
+    }
     case 'flip': {
-      const d = document.createElement('div'); d.className = 'unFlipFx';
-      d.innerHTML = `${cardBack().replace('class="uc back', 'class="uc back')}<span>FLIP!</span>`; document.body.appendChild(d); setTimeout(() => d.remove(), 1400);
-      tone('sonar'); unFlash(e.side === 'd' ? '#7e2aa8' : '#f6b821'); break;
+      const c = unRect(document.querySelector('.unFelt'));
+      const wipe = unLayer(`inset:0;z-index:58;background:radial-gradient(circle at ${c.x}px ${c.y}px,${e.side === 'd' ? '#5b1d8a' : '#f6b821'} 0,${e.side === 'd' ? '#2a0b44' : '#ffd9602a'} 55%,transparent 70%)`, 1300);
+      wipe.animate([{ opacity: 0.85, clipPath: `circle(0% at ${c.x}px ${c.y}px)` }, { opacity: 0.85, clipPath: `circle(150% at ${c.x}px ${c.y}px)`, offset: 0.6 }, { opacity: 0, clipPath: `circle(150% at ${c.x}px ${c.y}px)` }], { duration: 1200, fill: 'forwards' });
+      const big = document.createElement('div'); big.className = 'ufx'; big.style.cssText = `left:${c.x - 80}px;top:${c.y - 120}px;z-index:84`; big.innerHTML = cardBack({}); big.firstElementChild.style.setProperty('--w', '160px'); unAdd(big, 1200);
+      big.animate([{ transform: 'rotateY(0) scale(.5)', opacity: 0 }, { transform: 'rotateY(540deg) scale(1.3)', opacity: 1, offset: 0.55 }, { transform: 'rotateY(720deg) scale(1)', opacity: 1, offset: 0.8 }, { transform: 'rotateY(720deg) scale(1.6)', opacity: 0 }], { duration: 1150, fill: 'forwards' });
+      unRingAt(c, e.side === 'd' ? '#c77dff' : '#ffe14a', 520, 3, 6); tone('sonar'); setTimeout(() => tone('point'), 450); break;
     }
-    case 'uno': unPop('SISA 1 KARTU!', { at: unPos(e.pid), s: 40, c: '#ffb04a' }); tone('point'); break;
-    case 'fin': unPop('KARTU HABIS!', { at: unPos(e.pid), s: 46, c: '#ff5a4a' }); unFlash('#ffd54a'); tone('sonar'); break;
-    case 'unosafe': unPop('UNO!', { at: unPos(e.pid), s: 80, c: '#7be08e' }); unRing(unPos(e.pid), '#7be08e'); tone('subok'); break;
-    case 'unogame': unPop('UNO GAME!', { s: 96, c: '#ffe14a' }); unFlash('#ffe14a'); confetti(2500, 1); tone('subok'); break;
+    case 'uno': case 'fin': case 'unosafe': case 'unogame': case 'dorr': unFxUno(Object.assign({ k }, e)); break;
+    case 'swap': {
+      const a = unPos(e.a), b = unPos(e.b);
+      for (let i = 0; i < 4; i++) { unArc(cardBack(), a, b, { w: 54, ms: 520, delay: i * 90, lift: -90, r: 18, fade: true }); unArc(cardBack(), b, a, { w: 54, ms: 520, delay: i * 90 + 40, lift: 90, r: -18, fade: true }); }
+      const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; setTimeout(() => { unRingAt(m, '#c77dff', 200, 2, 5); unTag('⇄', '#c77dff', m, 60); }, 250); tone('s_eye'); break;
+    }
+    case 'pass0': {
+      const ps = state.players.filter((p) => !p.elim && !p.gone); const dir = state.u.dir;
+      ps.forEach((p, i) => { const q = ps[(i + dir + ps.length) % ps.length]; for (let j = 0; j < 3; j++) unArc(cardBack(), unPos(p.id), unPos(q.id), { w: 50, ms: 560, delay: j * 80, lift: -70, r: 20, fade: true }); });
+      unRevRing(dir === 1 ? 1 : -1); tone('s_eye'); break;
+    }
+    case 'discall': { const from = unPos(e.pid), to = unCenter(); for (let i = 0; i < Math.min(e.n, 7); i++) unArc(cardBack(), from, to, { w: 60, ms: 480, delay: i * 70, r: 40 + i * 25, land: () => { if (i === 0) tone('repair'); } }); setTimeout(() => { unRingAt(to, '#7be08e', 220, 2, 5); unSparks(to, ['#7be08e', '#fff'], 16, 120); }, 300); break; }
+    case 'out': { const at = unPos(e.pid); unFlash('#000', 0.35); unSeatHit(e.pid, '#ff3a2a'); unSparks(at, ['#ff3a2a', '#444', '#fff'], 22, 160, 900); unBurst('TERSING-\nKIR!', '#7a1010', at, 170, 900); unShake(1.2, 600); tone('bang'); break; }
+    case 'color': { const p = unCenter(); const col = UC[e.c]; unRingAt(p, col, 330, 2, 9); unSparks(p, [col, '#fff'], 16, 140); const d = unLayer(`left:${p.x - 55}px;top:${p.y - 55}px;width:110px;height:110px;border-radius:50%;background:radial-gradient(${col},${col}00 70%);z-index:55`, 900); d.animate([{ transform: 'scale(.3)', opacity: 0.9 }, { transform: 'scale(3.4)', opacity: 0 }], { duration: 850, fill: 'forwards' }); tone('point'); break; }
+    case 'win': tone('subok'); confetti(3000, 1); break;
+  }
+}
+
+/* ===== UNO / DORR / UNO GAME ===== */
+function unTracer(a, b) {
+  const len = Math.hypot(b.x - a.x, b.y - a.y), ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+  const d = unLayer(`left:${a.x}px;top:${a.y}px;width:${len}px;height:7px;margin-top:-3px;transform-origin:0 50%;transform:rotate(${ang}deg);background:linear-gradient(90deg,#fff0,#fff 55%,#ffd54a);z-index:83;border-radius:4px`, 500);
+  d.firstChild; d.animate([{ clipPath: 'inset(0 100% 0 0)', opacity: 1 }, { clipPath: 'inset(0 0 0 0)', opacity: 1, offset: 0.4 }, { clipPath: 'inset(0 0 0 100%)', opacity: 0 }], { duration: 330, fill: 'forwards' });
+}
+function unMuzzle(at) {
+  const d = unLayer(`left:${at.x - 45}px;top:${at.y - 45}px;width:90px;height:90px;z-index:84`, 400);
+  d.innerHTML = '<svg viewBox="0 0 100 100"><polygon points="50,0 60,36 100,50 60,62 50,100 40,62 0,50 40,36" fill="#ffd54a" stroke="#fff" stroke-width="4"/></svg>';
+  d.animate([{ transform: 'scale(.2) rotate(0)', opacity: 1 }, { transform: 'scale(1.1) rotate(40deg)', opacity: 1, offset: 0.35 }, { transform: 'scale(1.5) rotate(60deg)', opacity: 0 }], { duration: 320, fill: 'forwards' });
+}
+function unCrack(at) {
+  const NS = 'http://www.w3.org/2000/svg'; const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', `0 0 ${innerWidth} ${innerHeight}`);
+  svg.setAttribute('class', 'ufx'); svg.style.cssText = 'inset:0;width:100%;height:100%;z-index:73';
+  let p = '';
+  for (let i = 0; i < 11; i++) { let a = (i / 11) * Math.PI * 2 + Math.random() * 0.3, x = at.x, y = at.y, dd = `M${x} ${y}`; const len = 70 + Math.random() * 190; for (let l = 0; l < len; l += 30) { a += (Math.random() - 0.5) * 0.7; x += Math.cos(a) * 32; y += Math.sin(a) * 32; dd += `L${x | 0} ${y | 0}`; } p += `<path d="${dd}" fill="none" stroke="#fff" stroke-width="${1.5 + Math.random() * 2}" stroke-linecap="round"/>`; }
+  svg.innerHTML = p; unAdd(svg, 1700); svg.animate([{ opacity: 1 }, { opacity: 1, offset: 0.4 }, { opacity: 0 }], { duration: 1600, fill: 'forwards' });
+}
+function unFxUno(e) {
+  const pl = unPl(e.pid), nm = pl ? pl.name : ''; const at = unPos(e.pid);
+  switch (e.k) {
+    case 'uno':
+      unSpot(e.pid, '#ffb04a', 1300); unVignette('#ff9a1a99', 1300, 0.7);
+      unRingAt(at, '#ffb04a', 300, 3, 5); unSparks(at, ['#ffd54a', '#ff8a1a', '#fff'], 16, 130);
+      unBurst('SISA 1!', '#e8821a', { x: at.x, y: at.y - 30 }, 170, 900);
+      tone('alarm'); setTimeout(() => tone('point'), 200); break;
+    case 'unosafe':
+      unRingAt(at, '#7be08e', 340, 3, 6); unSparks(at, ['#7be08e', '#d6ffe0', '#ffe14a', '#fff'], 26, 190);
+      unBurst('UNO!', '#2fb85a', { x: at.x, y: at.y - 30 }, 190, 800); tone('subok'); setTimeout(() => tone('point'), 150); break;
+    case 'fin':
+      unSpot(e.pid, '#ff3a2a', 2000); unVignette('#ff2a1aaa', 2000, 0.9); unShake(0.8, 500);
+      unRingAt(at, '#ffd54a', 420, 3, 6); unSparks(at, ['#ffd54a', '#ff3a2a', '#fff'], 24, 190);
+      unBurst('HABIS!', '#d4241a', { x: at.x, y: at.y - 30 }, 220, 1300); setTimeout(() => unTag('DORR dia dulu!', '#ffe14a', { x: innerWidth / 2, y: innerHeight * 0.55 }, 34), 500);
+      tone('sonar'); setTimeout(() => tone('alarm'), 350); setTimeout(() => tone('alarm'), 800); break;
+    case 'unogame': {
+      const c = unCenter();
+      unFlash('#fff', 0.5); unRingAt(c, '#ffe14a', 700, 4, 8); unSparks(c, ['#ffe14a', '#fff', '#ff5a4a', '#4fc3f7', '#7be08e'], 40, 330, 1100);
+      unBurst('UNO\nGAME!', '#f2a900', { x: innerWidth / 2, y: innerHeight * 0.42 }, Math.min(360, innerWidth * 0.8), 1500, '#fff');
+      const cr = unLayer(`left:${at.x - 30}px;top:${at.y - 90}px;font-size:60px;z-index:86`, 1800); cr.textContent = '👑'; cr.animate([{ transform: 'translateY(-160px) scale(.4) rotate(-30deg)', opacity: 0 }, { transform: 'translateY(0) scale(1.3) rotate(8deg)', opacity: 1, offset: 0.4 }, { transform: 'translateY(0) scale(1)', opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: 1700, fill: 'forwards' });
+      unShake(1, 600); confetti(3200, 1.2); tone('subok'); setTimeout(() => tone('point'), 200); setTimeout(() => tone('subok'), 500); break;
+    }
     case 'dorr': {
-      const at = unPos(e.pid); const by = state && unPl(e.by);
-      unBang(at); unFlash('#ff2a1a'); unShake(); tone('bang');
-      unPop('DORR!', { at: { x: at.x, y: at.y - 20 }, s: 110, c: '#ff3a2a' });
-      setTimeout(() => unPop(`+${e.n} kartu${by ? ' · oleh ' + by.name : ''}`, { at: { x: at.x, y: at.y + 70 }, s: 30, c: '#ffd0c8' }), 350);
+      const from = unPos(e.by);
+      unMuzzle(from); unTracer(from, at); tone('bang');
+      setTimeout(() => {
+        unFlash('#fff', 0.55); unCrack(at); unShake(1.6, 700); unSeatHit(e.pid, '#ff2a1a');
+        unRingAt(at, '#ff3a2a', 380, 3, 6); unSparks(at, ['#fff', '#ffd54a', '#ff6a2a', '#ff2a1a'], 26, 210, 800);
+        unBurst('DORR!', '#d4241a', { x: at.x, y: at.y - 20 }, 230, 1000); tone('bang'); setTimeout(() => tone('alarm'), 300);
+        setTimeout(() => unTag(`+${e.n}`, '#ff6a5a', { x: at.x, y: at.y - 40 }, 44), 500);
+      }, 260);
       break;
     }
-    case 'swap': unPop('TUKAR TANGAN!', { s: 54, c: '#c77dff' }); unPop('⇄', { at: unPos(e.a), s: 60, c: '#c77dff' }); unPop('⇄', { at: unPos(e.b), s: 60, c: '#c77dff' }); tone('s_eye'); break;
-    case 'pass0': unPop('OPER SEMUA TANGAN!', { s: 48, c: '#4fc3f7' }); tone('s_eye'); break;
-    case 'discall': unPop(`BUANG ${e.n} KARTU!`, { at: unPos(e.pid), s: 40, c: '#7be08e' }); tone('repair'); break;
-    case 'out': unPop('TERSINGKIR!', { at: unPos(e.pid), s: 50, c: '#ff3a2a' }); unShake(); tone('bang'); break;
-    case 'color': { const d = document.createElement('div'); d.className = 'unCol'; const p = unCenter(); d.style.cssText = `left:${p.x}px;top:${p.y}px;--c:${UC[e.c]}`; document.body.appendChild(d); setTimeout(() => d.remove(), 950); tone('point'); break; }
-    case 'win': tone('subok'); unPop('MENANG!', { s: 90, c: '#ffe14a' }); confetti(3000, 1); break;
   }
 }
