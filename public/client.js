@@ -34,8 +34,8 @@ function entered(res) {
   $('#error').textContent = '';
   store.set('kedai', JSON.stringify(res));
 }
-$('#create').onclick = () => socket.emit('create', { name: $('#name').value, mode: $('input[name=mode]:checked').value }, entered);
-$('#join').onclick = () => socket.emit('join', { name: $('#name').value, code: $('#code').value }, entered);
+$('#create').onclick = () => socket.emit('create', { name: $('#name').value, mode: $('input[name=mode]:checked').value, skin: typeof MYSKIN === 'number' ? MYSKIN : undefined }, entered);
+$('#join').onclick = () => socket.emit('join', { name: $('#name').value, code: $('#code').value, skin: typeof MYSKIN === 'number' ? MYSKIN : undefined }, entered);
 $('#code').onkeydown = (e) => {
   if (e.key === 'Enter') $('#join').click();
 };
@@ -138,7 +138,7 @@ function renderGame() {
     if (p.id === s.you) return '';
     const { x, y } = pos.get(p.id);
     const cls = ['seat', p.alive ? '' : 'dead', p.id === s.turnId ? 'turn' : ''].join(' ');
-    return `<div class="${cls}" style="left:${x}%;top:${y}%;z-index:${Math.round(y)};--depth:${(0.75 + (y - 35) / 80).toFixed(2)}">
+    return `<div class="${cls}" data-id="${p.id}" style="left:${x}%;top:${y}%;z-index:${Math.round(y)};--depth:${(0.75 + (y - 35) / 80).toFixed(2)}">
       <div class="sprite">${avatar(p.color, i, !p.alive)}</div>
       <div class="tag">${esc(p.name)}${p.connected ? '' : ' (putus)'}</div>
       <div class="meta">${p.alive ? `<span class="backs">${'<i></i>'.repeat(p.cards)}</span> 🔫 ${p.shots}×${s.settings.gameMode === 'ilegal' ? ` ✦${p.sk}` : ''}` : 'tersingkir'}</div>

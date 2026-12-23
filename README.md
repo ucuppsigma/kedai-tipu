@@ -129,3 +129,8 @@ Tombol "Cara main" ada di menu awal, lobi, dan di dalam game (isi di `public/hel
 - Kartu + (draw) bisa ditumpuk beruntun dalam satu giliran: dengan aturan normal nilainya harus sama atau lebih besar (+2 lalu +4), dengan "Tumpuk + bebas" nilai apa saja.
 - Pilihan warna Wild saat menaruh kartu punya tombol **Batal** (kartu kembali ke pilihan). Pilihan warna Roulette oleh korban tidak bisa dibatalkan.
 - Daftar target kartu 7 hanya memuat pemain yang masih bermain (bukan yang sudah juara, tersingkir, atau keluar).
+
+### Skin karakter & seruan
+- 8 skin: Bimu, Upuc, Faild, Fairs, Iskan, Raysa, Raggna, Ankar (`public/skins/s0..s7.webp`, latar sudah dibuat transparan) dipilih di menu awal; di lobi ada tombol 🎭 Skin untuk menggantinya. Berlaku di semua game.
+- Saat bermain ada tombol 💬 Seru: 5 seruan per karakter (semua skin selain Faild punya "CHUDD LUUU!"). Muncul sebagai gelembung di atas karakter dan dibacakan suara bawaan browser (bisa dimatikan di menu seruan). Jeda 1,4 detik per seruan.
+- UNO: pemain yang kena denda (+), dilewati (Skip / Skip Everyone), atau kena Reverse menangis: air mata menetes dan emoji 😭/😢 muncul.

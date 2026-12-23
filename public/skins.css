@@ -1,0 +1,29 @@
+.skinRow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 4px 0 12px; }
+.skinOpt { background: #2a1a10; border: 2px solid #5a3a1f; border-radius: 10px; padding: 4px 2px 3px; cursor: pointer; color: #e8d3b0; font-size: 10px; display: flex; flex-direction: column; align-items: center; gap: 2px; transition: transform .12s, border-color .12s; }
+.skinOpt:hover { transform: translateY(-2px); }
+.skinOpt.sel { border-color: #ffcf73; background: #4a2f1a; box-shadow: 0 0 10px #ffcf7366; }
+.skinOpt .skinThumb { width: 100%; max-width: 54px; height: 62px; object-fit: contain; object-position: bottom; }
+.skinOpt span { line-height: 1.1; text-align: center; }
+@media (max-width: 520px) { .skinRow { grid-template-columns: repeat(4, 1fr); } .skinOpt .skinThumb { height: 70px; max-width: 64px; } }
+.fab { position: fixed; left: 12px; bottom: 12px; z-index: 70; background: #3b2615; color: #ffe9b0; border: 2px solid #c9974c; border-radius: 999px; padding: 9px 16px; font-size: 15px; cursor: pointer; box-shadow: 0 4px 12px #000a; }
+.fab:hover { background: #55391f; }
+.fab[hidden] { display: none; }
+.skinPop { position: fixed; left: 12px; bottom: 64px; z-index: 71; background: #24150c; border: 2px solid #c9974c; border-radius: 14px; padding: 10px 12px; width: min(360px, calc(100vw - 24px)); box-shadow: 0 10px 30px #000c; color: #f3e3c3; animation: skpop .18s ease-out; }
+@keyframes skpop { from { transform: translateY(10px); opacity: 0; } }
+.skinPop h4 { margin: 0 0 8px; font-size: 14px; color: #ffcf73; }
+.skinPop .skinGrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.skinPop .skinOpt .skinThumb { height: 74px; max-width: 64px; }
+.skinPop .tbtn { display: block; width: 100%; text-align: left; margin: 0 0 6px; background: #3b2615; color: #fff3d6; border: 1px solid #7a5530; border-radius: 9px; padding: 8px 10px; font-size: 14px; cursor: pointer; }
+.skinPop .tbtn:hover { background: #5a3a1f; border-color: #ffcf73; }
+.skinPop .tvoice { display: flex; gap: 6px; align-items: center; font-size: 12px; opacity: .85; margin-top: 4px; }
+.tBubble { position: fixed; z-index: 90; transform: translate(-50%, -100%); background: #fff8e6; color: #2a1a10; border: 3px solid #2a1a10; border-radius: 14px; padding: 5px 12px 6px; max-width: 220px; text-align: center; pointer-events: none; box-shadow: 0 6px 14px #0008; animation: tbpop 3.2s ease-out forwards; }
+.tBubble::after { content: ''; position: absolute; left: 50%; bottom: -11px; margin-left: -8px; border: 8px solid transparent; border-top-color: #2a1a10; border-bottom: 0; }
+.tBubble small { display: block; font-size: 10px; opacity: .6; line-height: 1; }
+.tBubble b { font-size: 15px; line-height: 1.2; }
+@keyframes tbpop { 0% { transform: translate(-50%, -80%) scale(.3); opacity: 0; } 8% { transform: translate(-50%, -100%) scale(1.12); opacity: 1; } 14% { transform: translate(-50%, -100%) scale(1); } 88% { opacity: 1; } 100% { transform: translate(-50%, -115%) scale(1); opacity: 0; } }
+/* skin di meja */
+.sprite svg.skinAv { overflow: visible; }
+/* menangis (UNO) */
+.cryDrop { position: fixed; z-index: 86; width: 7px; height: 11px; margin: -5px 0 0 -3px; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; background: linear-gradient(#bfe6ff, #3fa7f0); pointer-events: none; will-change: transform, opacity; }
+.cryEmo { position: fixed; z-index: 87; font-size: 34px; pointer-events: none; transform: translate(-50%, -50%); filter: drop-shadow(0 2px 2px #000a); }
+.cryFace { position: fixed; z-index: 85; pointer-events: none; width: 92px; transform: translate(-50%, -50%); filter: drop-shadow(0 6px 6px #000a); }

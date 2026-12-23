@@ -442,6 +442,35 @@ function unRevRing(dir) {
   const sv = d.firstElementChild; sv.style.filter = 'drop-shadow(0 0 6px #4fc3f7)';
   sv.animate([{ transform: 'rotate(0)', opacity: 0 }, { opacity: 1, offset: 0.2 }, { transform: `rotate(${dir * 330}deg)`, opacity: 1, offset: 0.7 }, { transform: `rotate(${dir * 420}deg)`, opacity: 0 }], { duration: 1200, easing: 'cubic-bezier(.3,.6,.3,1)', fill: 'forwards' });
 }
+
+// ---------- menangis: air mata + emoji untuk yang kena denda / dilewati / dibalik ----------
+UN.cryAt = {};
+function unCry(pid, emo = '😭') {
+  const now = Date.now(); if (UN.cryAt[pid] && now - UN.cryAt[pid] < 1600) return; UN.cryAt[pid] = now;
+  const me = pid === state.you; const sp = me ? null : document.querySelector(`.unSeat[data-pid="${pid}"] .sprite`);
+  let cx, top, h, eyeY, dx; let wob = null;
+  if (sp) {
+    const sv = sp.querySelector('svg') || sp; const r = sv.getBoundingClientRect(); cx = r.left + r.width / 2; top = r.top; h = r.height; wob = sp;
+  } else {
+    const sk = (state.skinIds && state.skinIds[state.you]) | 0; h = 110; cx = innerWidth / 2; top = innerHeight - 270;
+    const f = document.createElement('img'); f.className = 'cryFace'; f.src = `skins/s${sk}.webp`; f.style.cssText = `left:${cx}px;top:${top + h / 2}px;height:${h}px;width:auto`; document.body.appendChild(f);
+    f.animate([{ transform: 'translate(-50%,-30%) scale(.4)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.1)', opacity: 1, offset: 0.12 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.85 }, { transform: 'translate(-50%,-60%) scale(1)', opacity: 0 }], { duration: 2300, fill: 'forwards' });
+    setTimeout(() => f.remove(), 2400); wob = f;
+  }
+  eyeY = top + h * 0.395; dx = h * 0.087;
+  [-1, 1].forEach((side) => {
+    for (let k = 0; k < 4; k++) {
+      const d = document.createElement('i'); d.className = 'cryDrop'; d.style.left = (cx + side * dx) + 'px'; d.style.top = eyeY + 'px'; document.body.appendChild(d);
+      const fall = h * 0.4 + Math.random() * 10, dr = side * (6 + Math.random() * 8);
+      d.animate([{ transform: 'translate(0,0) scale(.5)', opacity: 0 }, { transform: 'translate(0,2px) scale(1)', opacity: 1, offset: 0.15 }, { transform: `translate(${dr}px,${fall}px) scale(.9)`, opacity: 0 }], { duration: 950, delay: k * 230, iterations: 2, easing: 'cubic-bezier(.4,0,.9,.6)', fill: 'both' });
+      setTimeout(() => d.remove(), 2800);
+    }
+  });
+  const e = document.createElement('div'); e.className = 'cryEmo'; e.textContent = emo; e.style.left = cx + 'px'; e.style.top = (top - 4) + 'px'; document.body.appendChild(e);
+  e.animate([{ transform: 'translate(-50%,-10%) scale(.2) rotate(-20deg)', opacity: 0 }, { transform: 'translate(-50%,-70%) scale(1.3) rotate(8deg)', opacity: 1, offset: 0.2 }, { transform: 'translate(-50%,-85%) scale(1) rotate(-6deg)', opacity: 1, offset: 0.5 }, { transform: 'translate(-50%,-100%) scale(1.05) rotate(6deg)', opacity: 1, offset: 0.8 }, { transform: 'translate(-50%,-130%) scale(.9)', opacity: 0 }], { duration: 2100, fill: 'forwards' });
+  setTimeout(() => e.remove(), 2200);
+  if (wob) wob.animate([{ transform: 'none' }, { transform: 'rotate(-5deg) translateY(3px)' }, { transform: 'rotate(4deg) translateY(1px)' }, { transform: 'rotate(-3deg) translateY(3px)' }, { transform: 'none' }], { duration: 520, iterations: 3 });
+}
 function unFx(e) {
   const k = e.type.slice(3);
   switch (k) {
@@ -468,12 +497,12 @@ function unFx(e) {
       if (e.n >= 3) setTimeout(() => unTag(`+${e.n}`, '#ff6a5a', to, 30 + Math.min(e.n, 10) * 2), 200);
       break;
     }
-    case 'pen': { if (e.n) { const at = unPos(e.pid); setTimeout(() => unSeatHit(e.pid, '#ff4a3a'), 250); if (e.n >= 4) { unFlash('#ff2a1a', 0.18); tone('alarm'); } if (e.n >= 8) unShake(1, 500); } break; }
+    case 'pen': { unCry(e.pid, '😭'); if (e.n) { const at = unPos(e.pid); setTimeout(() => unSeatHit(e.pid, '#ff4a3a'), 250); if (e.n >= 4) { unFlash('#ff2a1a', 0.18); tone('alarm'); } if (e.n >= 8) unShake(1, 500); } break; }
     case 'stack': { const pe = document.querySelector('.unPend'); if (pe) pe.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.5)', offset: 0.3 }, { transform: 'scale(1)' }], { duration: 400 }); unRingAt(unCenter(), '#ff8a3a', 230, 2, 5); tone('point'); break; }
-    case 'rev': unRevRing(e.dir === 1 ? 1 : -1); tone('throw'); break;
+    case 'rev': unRevRing(e.dir === 1 ? 1 : -1); tone('throw'); if (e.pid) setTimeout(() => unCry(e.pid, '😢'), 400); break;
     case 'skip': {
-      if (e.all) { state.players.filter((p) => p.id !== state.you).forEach((p, i) => setTimeout(() => unStamp(p.id, SVG_BAN), i * 90)); }
-      else unStamp(e.pid, SVG_BAN);
+      if (e.all) { state.players.filter((p) => p.id !== state.you).forEach((p, i) => setTimeout(() => unStamp(p.id, SVG_BAN), i * 90)); state.players.filter((p) => p.id !== e.by && !p.elim && !p.gone && !p.place).forEach((p, i) => setTimeout(() => unCry(p.id, '😢'), 250 + i * 120)); }
+      else { unStamp(e.pid, SVG_BAN); setTimeout(() => unCry(e.pid, '😢'), 250); }
       tone('accuse'); break;
     }
     case 'flip': {

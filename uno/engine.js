@@ -302,7 +302,7 @@ module.exports = function init({ io, clamp, setTimer, clearTimer, byId, sync }) 
       else if (f.v === 'WC') wc = true;
       else if (drawVal(f.v)) { drawSum += drawVal(f.v); plast = drawVal(f.v); if (f.v === 'WR4') revs++; }
     }
-    if (revs % 2 === 1) { U.dir *= -1; fx(r, 'rev', { dir: U.dir }); say(r, 'Arah permainan berbalik!'); }
+    if (revs % 2 === 1) { const nxt = r.players[step(r, idxOf(r, p.id), 1)]; U.dir *= -1; fx(r, 'rev', { dir: U.dir, pid: nxt && nxt.id }); say(r, 'Arah permainan berbalik!'); }
     U.color = last.c === 'W' ? color : last.c; // roulette: warna ditentukan korban
     if (color) { fx(r, 'color', { c: color }); say(r, `Warna dipilih: ${color}.`); }
 
@@ -324,7 +324,7 @@ module.exports = function init({ io, clamp, setTimer, clearTimer, byId, sync }) 
     // --- tentukan siapa yang giliran berikutnya ---
     const cur = idxOf(r, p.id);
     if (skipAll) {
-      fx(r, 'skip', { all: true });
+      fx(r, 'skip', { all: true, by: p.id });
       say(r, 'Semua pemain lain dilewati! Giliranmu lagi.');
       if (drawSum) { const v = step(r, cur, 1); say(r, `${r.players[v].name} langsung mengambil ${drawSum} kartu.`); fx(r, 'pen', { pid: r.players[v].id, n: drawSum }); give(r, r.players[v].id, drawSum); }
       if (r.phase !== 'play') return sync(r);

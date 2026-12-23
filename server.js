@@ -100,6 +100,12 @@ function mustAccuse(r) {
 }
 
 function view(r, me) {
+  const v = viewBase(r, me);
+  v.skins = Object.fromEntries(r.players.map((p) => [p.color, p.skin | 0]));
+  v.skinIds = Object.fromEntries(r.players.map((p) => [p.id, p.skin | 0]));
+  return v;
+}
+function viewBase(r, me) {
   if (r.game === 'sub') return subGame.view(r, me);
   if (r.game === 'uno') return uno.view(r, me);
   return {
@@ -677,12 +683,13 @@ io.on('connection', (socket) => {
     sync(r);
   }
 
-  function makePlayer(r, name) {
+  const validSkin = (n) => Number.isInteger(n) && n >= 0 && n < 8;
+  function makePlayer(r, name, skin) {
     const clean = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 14) || 'Tamu';
     const used = new Set(r.players.map((p) => p.color));
     return {
       id: crypto.randomUUID().slice(0, 8), token: crypto.randomUUID(), name: clean,
-      color: COLORS.find((c) => !used.has(c)), alive: true, connected: true, hand: [], shots: 0, skills: [], extras: [], curse: false, shield: false, bounty: false, nextBonus: false,
+      color: COLORS.find((c) => !used.has(c)), skin: validSkin(skin) ? skin : r.players.length % 8, alive: true, connected: true, hand: [], shots: 0, skills: [], extras: [], curse: false, shield: false, bounty: false, nextBonus: false,
     };
   }
 
@@ -698,7 +705,7 @@ io.on('connection', (socket) => {
       r.game = 'uno';
       r.settings = { ...uno.DEFAULTS };
     }
-    const p = makePlayer(r, d?.name);
+    const p = makePlayer(r, d?.name, d?.skin);
     r.hostId = p.id;
     r.players.push(p);
     rooms.set(r.code, r);
@@ -711,7 +718,7 @@ io.on('connection', (socket) => {
     if (!r) return fail(cb, 'Kode room tidak ditemukan.');
     if (r.phase !== 'lobby') return fail(cb, 'Game di room ini sudah mulai.');
     if (r.players.length >= r.settings.maxPlayers) return fail(cb, 'Room sudah penuh.');
-    const p = makePlayer(r, d?.name);
+    const p = makePlayer(r, d?.name, d?.skin);
     r.players.push(p);
     attach(r, p, cb);
   });
@@ -728,6 +735,19 @@ io.on('connection', (socket) => {
     if (room && me && me.socketId === socket.id) fn(d);
   });
   const isHost = () => room.hostId === me.id;
+
+  on('skin', (d) => {
+    if (!validSkin(d?.i)) return;
+    me.skin = d.i; sync(room);
+  });
+  on('taunt', (d) => {
+    const i = d?.i;
+    if (!Number.isInteger(i) || i < 0 || i > 4) return;
+    const now = Date.now();
+    if (me._tt && now - me._tt < 1400) return;
+    me._tt = now;
+    for (const q of room.players) if (q.socketId) io.to(q.socketId).emit('taunt', { pid: me.id, i, skin: me.skin | 0, name: me.name });
+  });
 
   on('settings', (d) => {
     if (!isHost() || room.phase !== 'lobby' || !d) return;

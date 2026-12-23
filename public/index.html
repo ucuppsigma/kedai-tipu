@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="sub.css">
 <link rel="stylesheet" href="uno.css">
+<link rel="stylesheet" href="skins.css">
 </head>
 <body>
 <div id="bar">
@@ -25,6 +26,8 @@
     <p class="sub">Gertak, tuduh, dan jangan sampai pelurunya kena.</p>
     <label for="name">Nama kamu</label>
     <input id="name" maxlength="14" autocomplete="nickname" placeholder="Nama panggilan">
+    <label>Pilih skin</label>
+    <div id="skinRow" class="skinRow" role="radiogroup" aria-label="Pilih skin"></div>
     <div id="modes" role="radiogroup" aria-label="Mode game">
       <label class="mode"><input type="radio" name="mode" value="standar" checked><b>Standar</b><small>Gertak murni. Tanpa skill.</small></label>
       <label class="mode ilegal"><input type="radio" name="mode" value="ilegal"><b>Ilegal</b><small>Ada skill rahasia. Curang itu sah.</small></label>
@@ -198,6 +201,7 @@
 <script src="scenes/meta.js"></script>
 <script src="scene.js"></script>
 <script src="fun.js"></script>
+<script src="skins.js"></script>
 <script src="help.js"></script>
 <script src="uno.js"></script>
 </body>

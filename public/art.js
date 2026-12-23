@@ -9,6 +9,8 @@ const HATS = [
 ];
 
 function avatar(color, i, dead, apron) {
+  const sk = !apron && typeof state !== 'undefined' && state && state.skins ? state.skins[color] : null;
+  if (sk != null) return `<svg viewBox="0 0 100 130" aria-hidden="true" class="skinAv"><image href="skins/s${sk}.webp" x="1" y="0" width="98" height="130" preserveAspectRatio="xMidYMax meet" style="${dead ? 'filter:grayscale(1) brightness(.55)' : ''}"/></svg>`;
   const eyes = dead
     ? '<path d="M36 46l8 8m0-8l-8 8M56 46l8 8m0-8l-8 8" stroke="#222" stroke-width="3"/>'
     : '<circle cx="40" cy="50" r="3.4" fill="#222"/><circle cx="60" cy="50" r="3.4" fill="#222"/>';
