@@ -149,7 +149,7 @@ function unSkeleton() {
       <div class="unTable"><div class="unFelt"><div class="unPiles"><div class="unPile unDraw" id="unDraw"></div><div class="unPile unDisc" id="unDisc"></div></div></div></div>
       <div class="unLbls" id="unLblsC"></div></div>
     <div class="unLog" id="unLogC"></div>
-    <div class="unBottom"><div class="unSpec" id="unSpecC"></div><div class="unSelRow" id="unSelRow"></div><div class="unAct" id="unActC"></div><div class="unHand" id="unHand"></div></div><div id="unOverC"></div>`;
+    <div class="unBottom"><div class="unSpec" id="unSpecC"></div><div class="unSelRow" id="unSelRow"></div><div class="unAct" id="unActC"></div><div class="unHand" id="unHand"></div></div><div id="unOverC"></div><div id="unDorrC"></div>`;
   g.dataset.sk = '1'; UN.els.clear(); UN.wst = {};
 }
 function unCardEl(c) {
@@ -199,8 +199,22 @@ function unGame() {
   const dorrBtn = (p) => {
     const w = (u.uno && u.uno.pid === p.id) ? u.uno : (u.fin && u.fin.pid === p.id) ? u.fin : null;
     if (!w || p.id === s.you || s.phase !== 'play') return '';
-    return `<button class="unDorr ${u.fin ? 'game' : ''}" data-dorr="1" style="${unWinStyle(u.fin ? 'f' : 'u', w)}">DORR!<i></i></button>`;
+    return '';
   };
+  // tombol DORR melayang: posisinya diacak setiap jendela DORR baru supaya tidak bisa dihafal
+  const dw = (u.uno && u.uno.pid !== s.you) ? u.uno : (u.fin && u.fin.pid !== s.you) ? u.fin : null;
+  if (!dw || s.phase !== 'play') UN.dpos = null;
+  let dHtml = '';
+  if (dw) {
+    const key = (u.fin && dw === u.fin ? 'f' : 'u') + dw.pid;
+    if (!UN.dpos || UN.dpos.key !== key) {
+      const lo = UN.dlast || null; let x, y, tries = 0;
+      do { x = 14 + Math.random() * Math.max(10, innerWidth - 150); y = innerHeight * 0.14 + Math.random() * Math.max(10, innerHeight * 0.44); tries++; } while (lo && tries < 12 && Math.hypot(x - lo.x, y - lo.y) < 160);
+      UN.dpos = { key, x, y, rot: Math.round((Math.random() - 0.5) * 24) }; UN.dlast = { x, y };
+    }
+    dHtml = `<button class="unDorr unDorrF ${dw === u.fin ? 'game' : ''}" data-dorr="1" style="left:${UN.dpos.x.toFixed(0)}px;top:${UN.dpos.y.toFixed(0)}px;--r:${UN.dpos.rot}deg;${unWinStyle(dw === u.fin ? 'f' : 'u', dw)}">DORR!<i></i></button>`;
+  }
+  unSet($('#unDorrC'), dHtml);
   // kursi (tiap kursi di-cache sendiri)
   const seatC = $('#unSeatsC'); const keep = new Set();
   opps.forEach((p, i) => {
@@ -319,7 +333,7 @@ function unSend() {
   const last = cards[cards.length - 1]; const ids = [...UN.sel];
   const go = (extra) => { UN.rects = { t: Date.now(), r: ids.map((id) => { const el = UN.els.get(id); const r = el && el.getBoundingClientRect(); return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; }) }; UN.sel = []; socket.emit('u', { a: 'play', ids, ...extra }); };
   if (last.f.c === 'W' && last.f.v !== 'RO') return unPickColor('Pilih warna berikutnya', (c) => go({ color: c }), true);
-  if (last.sw && u.hand.length > cards.length) return unPickTarget((t) => go({ target: t }));
+  if (last.f.v === '7' && cards.some((c) => c.sw) && u.hand.length > cards.length) return unPickTarget((t) => go({ target: t }));
   go({});
 }
 function unClickCard(id) {

@@ -308,3 +308,7 @@ body.un-mode { background: #0b0a1a; }
 .spec .unLog { visibility: hidden; }
 .unSpecT { display: flex; align-items: center; justify-content: center; gap: 12px; }
 .unSpecT .ub { padding: 3px 12px; font-size: 12px; pointer-events: auto; }
+/* DORR melayang, posisi acak tiap jendela */
+.unDorr.unDorrF { position: fixed; transform: rotate(var(--r, 0deg)); width: 104px; height: 104px; border-radius: 50%; padding: 0; z-index: 60; font-size: 22px; animation: undorrpop .28s cubic-bezier(.2,1.5,.4,1); }
+.unDorr.unDorrF i { left: 12%; width: 76%; bottom: 14px; border-radius: 3px; }
+@keyframes undorrpop { from { transform: scale(.2) rotate(var(--r, 0deg)); opacity: 0; } }
