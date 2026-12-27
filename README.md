@@ -134,3 +134,10 @@ Tombol "Cara main" ada di menu awal, lobi, dan di dalam game (isi di `public/hel
 - 8 skin: Bimu, Upuc, Faild, Fairs, Iskan, Raysa, Raggna, Ankar (`public/skins/s0..s7.webp`, latar sudah dibuat transparan) dipilih di menu awal; di lobi ada tombol 🎭 Skin untuk menggantinya. Berlaku di semua game.
 - Saat bermain ada tombol 💬 Seru: 5 seruan per karakter (semua skin selain Faild punya "CHUDD LUUU!"). Muncul sebagai gelembung di atas karakter dan dibacakan suara bawaan browser (bisa dimatikan di menu seruan). Jeda 1,4 detik per seruan.
 - UNO: pemain yang kena denda (+), dilewati (Skip / Skip Everyone), atau kena Reverse menangis: air mata menetes dan emoji 😭/😢 muncul.
+- Tombol DORR melayang dan posisinya diacak setiap jendela DORR baru (tidak bisa dihafal).
+
+
+## UNO mode Ilegal
+Mode kelima setelah Mix. Dasarnya No Mercy, ditambah: Escape (lempar denda), Reverse Galaksi (pantul denda ke pengirim), Batal+ (hapus denda), Imun (kebal 1 hukuman), Bomb (acak kartu semua pemain dan kartu meja), Challenge (tebak kartu rahasia, benar/salah = buang 5), +All (roda +), +8, +20, +50, dan Skip-Reverse. Aturan ada di `uno/engine.js` (`illegalCard`), efek di `public/uno_il.js`, gambar kartu di `public/cards/uno/nm/`.
+
+Mode Ilegal: batas Mercy 100 kartu. Kesempatan Terakhir (sekali per pemain): buang 20 kartu acak, 3 giliran untuk menghabiskan sisanya, gagal = kalah (`checkMercy`/`lcTick` di engine). Efek sinematik di `public/uno_il.js`.
