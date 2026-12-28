@@ -66,9 +66,11 @@ const cardBack = (o = {}) => `<div class="uc back ${(state.u && state.u.side ===
 const dv = (v) => UDRAW[v] || 0;
 function unChain(prev, f) {
   const u = state.u;
-  if (prev.c === 'W' || UTERM.includes(prev.v)) return false;
+  if (UTERM.includes(prev.v)) return false;
+  const both = u.cfg.stack && dv(prev.v) > 0 && dv(f.v) > 0;
+  if (prev.c === 'W' && !both) return false;
   if (u.pending) return dv(f.v) > 0 && (u.cfg.stackAny || dv(f.v) >= dv(prev.v));
-  if (u.cfg.stack && dv(prev.v) > 0 && dv(f.v) > 0) return u.cfg.stackAny || dv(f.v) >= dv(prev.v);
+  if (both) return u.cfg.stackAny || dv(f.v) >= dv(prev.v);
   return f.v === prev.v;
 }
 const unSingle = (f) => USINGLE.has(f.v);
@@ -264,7 +266,7 @@ function unGame() {
   const lastSel = UN.sel.length ? hand.find((c) => c.id === UN.sel[UN.sel.length - 1]) : null;
   const moreN = lastSel ? hand.filter((c) => !UN.sel.includes(c.id) && unCanChain(lastSel, c)).length : 0;
   if (s.phase === 'over') hint = '';
-  else if (dumpMode) hint = UN.dsel.length ? 'LAST CHANCE: sambung kartu: warna sama = bebas, ganti warna = angka sama. Lalu Buang (giliran langsung selesai)' : 'LAST CHANCE: kartu PERTAMA harus cocok dengan meja (warna/angka), lalu sambung rangkaian';
+  else if (dumpMode) hint = UN.dsel.length ? (unLcCheck(u, lcMe).ok ? 'LAST CHANCE: rangkaian sah! Tekan Buang (giliran langsung selesai)' : 'LAST CHANCE: ' + unLcCheck(u, lcMe).msg) : 'LAST CHANCE: pilih kartu sebanyak batas tiap warna, atau tekan Auto-pilih terbanyak';
   else if (bbOn) hint = 'BAN BREAK! Semua kartumu kena BAN. Pilih 1 kartu lalu buang, atau ambil kartu';
   else if (me && me.place) hint = `🏅 Kamu juara ${me.place}! Menonton sampai game selesai…`;
   else if (myFin) hint = 'KARTU HABIS! Tekan UNO GAME sebelum kena DORR!';
@@ -282,7 +284,8 @@ function unGame() {
   if (myUno) act.push(`<button class="unUnoBtn" id="unUno" ${bar('u', u.uno)}>UNO!<i></i></button>`);
   if (myFin) act.push(`<button class="unUnoBtn game" id="unUnoGame" ${bar('f', u.fin)}>UNO GAME!<i></i></button>`);
   if (myTurn && UN.sel.length) act.push(`<button class="ub go" id="unPlay">Mainkan${UN.sel.length > 1 ? ' ' + UN.sel.length + ' kartu' : ''}</button><button class="ub" id="unClear">Batal</button>`);
-  if (dumpMode && UN.dsel.length) act.push(`<button class="ub go" id="unDump">Buang ${UN.dsel.length} kartu</button><button class="ub" id="unDClear">Batal</button>`);
+  if (dumpMode) act.push(`<button class="ub" id="unDAuto">⚡ Auto-pilih terbanyak</button>`);
+  if (dumpMode && UN.dsel.length) act.push(`<button class="ub go" id="unDump" ${unLcCheck(u, lcMe).ok ? '' : 'disabled style="opacity:.45"'}>Buang ${UN.dsel.length} kartu</button><button class="ub" id="unDClear">Batal</button>`);
   if (bbOn) act.push(`<button class="ub red" id="unBB">⛓ BAN BREAK: buang ${UN.bb ? 'kartu ini' : '1 kartu'}</button>`);
   if (chalPick) act.push(`<button class="ub go" id="unChalGo" ${UN.chalSel ? '' : 'disabled'}>Kunci kartu ini</button>`);
   if (myTurn && u.pending) act.push(`<button class="ub red" id="unTake">Ambil +${u.pending.n}</button>`);
@@ -294,8 +297,11 @@ function unGame() {
   const handC = $('#unHand'); const rowC = $('#unSelRow');
   const rest = hand.filter((c) => !UN.sel.includes(c.id));
   const n = rest.length; const mid = (n - 1) / 2; const stp = Math.min(4, 36 / Math.max(1, n));
-  handC.classList.toggle('big', n > 26);
-  handC.style.setProperty('--ov', (n > 8 ? -Math.min(46, Math.round((n - 8) * 3 + 18)) : -14) + 'px');
+  const BIGN = 80; // kipas tetap bengkok sampai 80 kartu, baru berubah rata
+  handC.classList.toggle('big', n > BIGN);
+  { const cw = parseFloat(getComputedStyle(handC.querySelector('.uc') || handC).width) || 66; const avail = Math.max(200, handC.clientWidth - 120);
+    const stepW = n > 1 ? Math.max(10, Math.min(cw - 14, (avail - cw) / (n - 1))) : cw;
+    handC.style.setProperty('--ov', (n > 1 ? Math.round(stepW - cw) : -14) + 'px'); }
   const live = new Set(hand.map((c) => c.id));
   for (const [id, el] of UN.els) if (!live.has(id)) { el.remove(); UN.els.delete(id); }
   let nNew = 0;
@@ -303,10 +309,10 @@ function unGame() {
     const el = unCardEl(c);
     if (el.classList.contains('dealt')) el.style.animationDelay = (UN.seen.size ? 0 : (nNew++) * 55) + 'ms';
     const chain = lastSel && unCanChain(lastSel, c);
-    const dOk = dumpMode && unDumpNext(UN.dsel.map((i) => hand.find((x) => x.id === i)).filter(Boolean), c, lcMe.caps);
+    const dOk = dumpMode && !UN.dsel.includes(c.id) && unDumpRoom(c, lcMe.caps);
     const ok = chalPick || (dumpMode ? dOk : myTurn && (lastSel ? chain : c.ok));
     el.className = `uc ${el.classList.contains('img') ? 'img' : ''} ${el.classList.contains('nm') ? 'nm' : ''} ${el.classList.contains('wild') ? 'wild' : ''} ${el.classList.contains('dk') ? 'dk' : ''} ${ok ? 'ok' : myTurn ? 'dim' : ''} ${chain ? 'chain' : ''} ${UN.chalSel === c.id ? 'chalsel' : ''} ${UN.dsel.includes(c.id) || UN.bb === c.id ? 'dsel' : ''} ${c.bn ? 'banned' : ''} ${el.classList.contains('dealt') ? 'dealt' : ''}`.replace(/\s+/g, ' ');
-    const big = n > 26; el.style.setProperty('--rot', big ? '0deg' : ((i - mid) * stp).toFixed(1) + 'deg'); el.style.setProperty('--ty', big ? '0px' : (Math.pow(i - mid, 2) * 0.8).toFixed(1) + 'px');
+    const big = n > BIGN; const tyk = Math.min(0.8, 80 / Math.max(1, mid * mid)); el.style.setProperty('--rot', big ? '0deg' : ((i - mid) * stp).toFixed(1) + 'deg'); el.style.setProperty('--ty', big ? '0px' : (Math.pow(i - mid, 2) * tyk).toFixed(1) + 'px');
     if (handC.children[i] !== el) handC.insertBefore(el, handC.children[i] || null);
   });
   while (handC.children.length > rest.length) handC.lastElementChild.remove();
@@ -327,9 +333,10 @@ function unGame() {
   let lcH = '';
   if (lcAny) {
     const caps = lcAny.caps; const selC = (c) => UN.dsel.filter((i) => (hand.find((x) => x.id === i) || { f: {} }).f.c === c).length; const cnt = (c) => hand.filter((x) => x.f.c === c).length;
+    const chk = dumpMode && UN.dsel.length ? unLcCheck(u, lcAny) : null;
     lcH = `<div class="unLc ${dumpMode ? 'on' : ''}"><div class="h">⏳ LAST CHANCE <b>${lcAny.done}/${lcAny.need}</b> dibuang · sisa <b>${lcAny.left}</b> giliran <span class="bar"><i style="width:${Math.min(100, lcAny.done / lcAny.need * 100)}%"></i></span></div>
-      <div class="r">Buang ≥${lcAny.need} kartu dalam 5 giliranmu = <b>MENANG</b>, gagal = tersingkir. Tiap giliran kamu buang <b>satu rangkaian</b>: kartu pertama cocok dengan meja, tiap kartu berikutnya cocok dengan kartu sebelumnya (<b>warna sama = angka bebas</b>, <b>ganti warna = angka harus sama</b>). Ada <b>batas per warna</b> yang berubah tiap giliran. Tanpa efek kartu, 7 dan 0 tidak berlaku untukmu.</div>
-      ${caps ? `<div class="cols">${ULIGHT.map((c) => `<span class="cap" style="--c:${UC[c]}"><i></i>${UCN[c]} <b>${dumpMode ? selC(c) + '/' : 'maks '}${caps[c]}</b>${caps[c] === 0 ? '<em>tidak boleh</em>' : ''}<small>punya ${cnt(c)}</small></span>`).join('')}${myTurn && !u.pending ? `<button class="ub ${dumpMode ? 'go' : ''}" id="unLcMode">${dumpMode ? 'Mode Buang' : 'Mode biasa'} ⇄</button>` : ''}</div>` : '<div class="r">Menunggu gilirmu…</div>'}</div>`;
+      <div class="r">Buang ≥${lcAny.need} kartu dalam 5 giliranmu = <b>MENANG</b>, gagal = tersingkir. Tiap giliran pilih kartu sebanyak-banyaknya. Syarat: ada satu kartu yang cocok dengan meja untuk memulai; kartu <b>satu warna bebas angka</b>, pindah warna lewat kartu <b>berangka/simbol sama</b>; <b>Wild = joker</b> (boleh di mana saja). <b>Batas tiap warna berubah tiap giliran</b>. Tanpa efek kartu, 7 dan 0 tidak berlaku untukmu.</div>
+      ${caps ? `<div class="cols">${[...ULIGHT, 'W'].map((c) => `<span class="cap" style="--c:${c === 'W' ? '#9a9a9a' : UC[c]}"><i></i>${c === 'W' ? 'Wild' : UCN[c]} <b>${dumpMode ? selC(c) + '/' : 'maks '}${caps[c] || 0}</b>${!caps[c] ? '<em>tidak boleh</em>' : ''}<small>punya ${cnt(c)}</small></span>`).join('')}${myTurn && !u.pending ? `<button class="ub ${dumpMode ? 'go' : ''}" id="unLcMode">${dumpMode ? 'Mode Buang' : 'Mode biasa'} ⇄</button>` : ''}</div>${chk ? `<div class="r" style="color:${chk.ok ? '#8be28b' : '#ffb37a'}">${chk.ok ? '✔ Rangkaian sah: ' + UN.dsel.length + ' kartu' : '✖ ' + chk.msg}</div>` : ''}` : '<div class="r">Menunggu gilirmu…</div>'}</div>`;
   }
   unSet($('#unLcC'), lcH);
   let chH = '';
@@ -367,7 +374,7 @@ function unModal(html) {
   const m = document.createElement('div'); m.className = 'unModal'; m.innerHTML = `<div class="box">${html}</div>`; document.body.appendChild(m); return m;
 }
 function unPickColor(title, cb, cancel) {
-  const pal = state.u.side === 'd' ? UDARK : ULIGHT;
+  const pal0 = state.u.side === 'd' ? UDARK : ULIGHT; const pal = state.u.okCols ? pal0.filter((c) => state.u.okCols.includes(c)) : pal0; // warna kena BAN disembunyikan
   UN.pick = true;
   const m = unModal(`<h3 style="color:#ffe14a">${title}</h3><div class="unCols">${pal.map((c) => `<button data-c="${c}" style="--c:${UC[c]}">${UCN[c]}</button>`).join('')}</div>${cancel ? '<div style="text-align:center;margin-top:12px"><button class="ub" data-x="1">Batal</button></div>' : ''}`);
   m.onclick = (e) => { if (e.target.dataset.x) { UN.pick = null; m.remove(); return renderUno(); } const c = e.target.dataset.c; if (c) { UN.pick = null; m.remove(); cb(c); } };
@@ -406,12 +413,12 @@ function unSend() {
   if (last.f.v === 'CH' && u.cfg.il && u.hand.length > cards.length) return unPickTarget((t) => go({ target: t }), '⚔ Tantang siapa?');
   go({});
 }
-function unDumpNext(sel, c, caps) { // bisakah kartu c disambung ke rangkaian buangan sel?
-  if (!caps || !ULIGHT.includes(c.f.c)) return false;
-  if (sel.some((x) => x.id === c.id)) return false;
-  if (sel.filter((x) => x.f.c === c.f.c).length >= caps[c.f.c]) return false;
-  if (!sel.length) return !!c.ok;
-  const l = sel[sel.length - 1].f; return l.c === c.f.c || l.v === c.f.v;
+const unDumpRoom = (c, caps) => !!caps && (c.f.c in caps) && (caps[c.f.c] || 0) > UN.dsel.filter((i) => ((state.u.hand.find((x) => x.id === i) || { f: {} }).f.c) === c.f.c).length;
+function unLcCheck(u, lc) { // cek pilihan buangan (cermin validasi server)
+  const sel = UN.dsel.map((i) => u.hand.find((c) => c.id === i)).filter(Boolean);
+  for (const c of [...ULIGHT, 'W']) { const n = sel.filter((x) => x.f.c === c).length; if (n > ((lc.caps || {})[c] || 0)) return { ok: false, msg: `${c === 'W' ? 'Wild' : UCN[c]} melebihi batas (${(lc.caps || {})[c] || 0})` }; }
+  const ord = LCS.lcOrder(sel, (it) => it.ok);
+  return ord ? { ok: true } : { ok: false, msg: 'belum bisa dirangkai: perlu kartu pembuka yang cocok dengan meja, dan pindah warna harus lewat angka sama' };
 }
 function unClickCard(id) {
   const u = state.u; const c = u.hand.find((x) => x.id === id); if (!c) return;
@@ -420,9 +427,8 @@ function unClickCard(id) {
   const lcm = (u.lc || []).find((x) => x.pid === state.you);
   if (lcm && state.phase === 'play' && u.turnId === state.you && !u.await && !u.pending && !u.drawnId && !UN.lcNormal) {
     const i = UN.dsel.indexOf(id);
-    if (i >= 0) { UN.dsel.splice(i); tone('click'); return renderUno(); }
-    const selc = UN.dsel.map((x) => u.hand.find((h) => h.id === x)).filter(Boolean);
-    if (!unDumpNext(selc, c, lcm.caps)) return tone('alarm');
+    if (i >= 0) { UN.dsel.splice(i, 1); tone('click'); return renderUno(); }
+    if (!unDumpRoom(c, lcm.caps)) return tone('alarm');
     UN.dsel.push(id); tone('click'); return renderUno();
   }
   if (aw && aw.type === 'chal' && aw.stage === 'pick' && aw.pid === state.you) { UN.chalSel = UN.chalSel === id ? null : id; tone('click'); return renderUno(); }
@@ -452,6 +458,7 @@ $('#unGame').addEventListener('click', (e) => {
   if (id === 'unPlay') unSend();
   if (id === 'unDump' && UN.dsel.length) { const ids = [...UN.dsel]; UN.dsel = []; socket.emit('u', { a: 'dump', ids }); }
   if (id === 'unDClear') { UN.dsel = []; renderUno(); }
+  if (id === 'unDAuto') { const u = state.u; const lc = (u.lc || []).find((x) => x.pid === state.you); if (lc && lc.caps) { UN.dsel = LCS.lcBest(u.hand, lc.caps, (it) => it.ok).map((x) => x.id); tone('click'); renderUno(); } }
   if (id === 'unLcMode') { UN.lcNormal = !UN.lcNormal; UN.sel = []; UN.dsel = []; renderUno(); }
   if (id === 'unChalGo' && UN.chalSel) { socket.emit('u', { a: 'chalpick', id: UN.chalSel }); UN.chalSel = null; }
   if (id === 'unClear') { UN.sel = []; renderUno(); }
