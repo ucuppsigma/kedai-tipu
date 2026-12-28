@@ -59,7 +59,7 @@ module.exports = function init({ io, clamp, setTimer, clearTimer, byId, sync }) 
     return {
       flip, classic, nm, pureNm, il,
       stack: pureNm ? true : !!s.stack,
-      stackAny: !!s.stackAny,
+      stackAny: pureNm ? true : !!s.stackAny, // No Mercy / Ilegal: semua kartu + bisa ditumpuk bebas
       multi: !!s.multi,
       sevenZero: !!s.sevenZero,
       lc: il && !!s.lastChance,
@@ -72,7 +72,17 @@ module.exports = function init({ io, clamp, setTimer, clearTimer, byId, sync }) 
   const pal = (U) => (U.side === 'l' ? LIGHT : DARK);
 
   // ---------- kartu ----------
+  function digitCard(r) { // kartu angka berwarna untuk meja (terbatas agar tidak macet bila semua warna kena BAN)
+    let top = makeCardRaw(r);
+    for (let i = 0; i < 300 && !(DIGITS.includes(top.l.v) && top.l.c !== 'W'); i++) top = makeCardRaw(r);
+    return top;
+  }
   function makeCard(r) {
+    let c = makeCardRaw(r);
+    for (let i = 0; i < 80 && banAny(r, c.l); i++) c = makeCardRaw(r);
+    return c;
+  }
+  function makeCardRaw(r) {
     const U = r.u; const c = cfg(r);
     const kinds = [];
     if (c.il) { const f = sample(T.il); return { id: U.nid++, l: f, d: { ...f }, nm: true }; }
@@ -102,13 +112,20 @@ module.exports = function init({ io, clamp, setTimer, clearTimer, byId, sync }) 
     const U = r.u; if (!U.bans || !U.bans.length || lcOn(r, pid)) return false;
     return U.bans.some((b) => !b.ex.includes(pid) && (b.kind === 'val' ? f.c !== 'W' && f.v === b.v : f.c === b.c));
   }
+  // kartu yang dilarang oleh BAN mana pun (dipakai agar kartu terlarang tidak muncul lagi dari deck/Bomb)
+  const banAny = (r, f) => !!(r.u.bans && r.u.bans.some((b) => (b.kind === 'val' ? f.c !== 'W' && f.v === b.v : f.c === b.c)));
+  // warna yang boleh dipilih pemain (warna yang kena BAN disembunyikan)
+  const colorsFor = (r, pid) => { const all = pal(r.u); const ok = all.filter((c) => !banHit(r, pid, { c, v: '' })); return ok.length ? ok : all; };
+  const rndColor = (r, pid) => { const o = colorsFor(r, pid); return o[crypto.randomInt(o.length)]; };
   const banBlocked = (r, pid, f, handLen) => handLen > 1 && banHit(r, pid, f); // kartu terakhir di tangan dikecualikan
   const canPlay = (r, pid, f) => firstOK(r, f) && !banBlocked(r, pid, f, r.u.hands[pid].length);
   function chainOK(r, prev, f) {
     const U = r.u;
-    if (prev.c === 'W' || TERMINAL.has(prev.v)) return false;
+    if (TERMINAL.has(prev.v)) return false;
+    const bothDraw = cfg(r).stack && drawVal(prev.v) > 0 && drawVal(f.v) > 0; // semua jenis + (termasuk Wild +) boleh dikombinasikan
+    if (prev.c === 'W' && !bothDraw) return false;
     if (U.pending > 0 && cfg(r).stack) return drawVal(f.v) > 0 && (cfg(r).stackAny || drawVal(f.v) >= drawVal(prev.v));
-    if (cfg(r).stack && drawVal(prev.v) > 0 && drawVal(f.v) > 0) return cfg(r).stackAny || drawVal(f.v) >= drawVal(prev.v);
+    if (bothDraw) return cfg(r).stackAny || drawVal(f.v) >= drawVal(prev.v);
     return f.v === prev.v;
   }
 
@@ -141,6 +158,7 @@ module.exports = function init({ io, clamp, setTimer, clearTimer, byId, sync }) 
       pile: U.pile.slice(-6).map((x) => ({ id: x.id, f: x[U.side], nm: !!x.nm })),
       pending: U.pending > 0 && c.stack ? { n: U.pending, last: U.plast } : null,
       await: awaitView(U), shield: c.il ? Object.keys(U.shield || {}) : [], lc: Object.entries(U.lc || {}).map(([id, e]) => ({ pid: id, left: e.left, done: e.done, need: e.need, caps: U.lcTurn && U.lcTurn.pid === id ? U.lcTurn.caps : null })), drawnId: U.turnId === me.id ? U.drawnId : null,
+      okCols: c.il && U.bans && U.bans.length ? colorsFor(r, me.id) : null,
       bans: c.il ? (U.bans || []).map((b) => ({ k: b.kind, v: b.v || null, c: b.c || null, cc: b.cc || 'R', by: b.by, ex: b.ex })) : [],
       hand: mine.map((x) => ({ id: x.id, f: x[U.side], nm: !!x.nm, bn: c.il && banHit(r, me.id, x[U.side]), ok: myTurn && (!U.drawnId || U.drawnId === x.id) && firstOK(r, x[U.side]) && !banBlocked(r, me.id, x[U.side], mine.length) && !(c.il && x[U.side].v === 'IM' && U.pending > 0 && c.stack && mine.length === 1), sw: x[U.side].v === '7' && swapRule(r, x) })),
       uno: U.uno && !U.uno.safe && U.hands[U.uno.pid] && U.hands[U.uno.pid].length === 1 ? { pid: U.uno.pid, ms: Math.max(0, U.uno.until - Date.now()), total: U.uno.total } : null,
@@ -172,7 +190,7 @@ module.exports = function init({ io, clamp, setTimer, clearTimer, byId, sync }) 
     const U = r.u;
     for (const p of r.players) U.hands[p.id] = [];
     // kartu pembuka: angka berwarna di sisi terang
-    let top; do { top = makeCard(r); } while (!(DIGITS.includes(top.l.v) && top.l.c !== 'W'));
+    const top = digitCard(r);
     U.top = top; U.color = top.l.c; U.pile.push(top);
     for (const p of r.players) for (let i = 0; i < r.settings.hand; i++) U.hands[p.id].push(makeCard(r));
     U.turnIdx = crypto.randomInt(r.players.length);
@@ -202,7 +220,7 @@ module.exports = function init({ io, clamp, setTimer, clearTimer, byId, sync }) 
     const p = byId(r, U.turnId); if (!p) return;
     if (U.await && U.await.type === 'chal') return chalAuto(r);
     if (U.await && U.await.type === 'ban') return banAuto(r);
-    if (U.await) return resolveColor(r, byId(r, U.await.pid), pal(U)[crypto.randomInt(4)]);
+    if (U.await) return resolveColor(r, byId(r, U.await.pid), rndColor(r, U.await.pid));
     if (U.pending > 0 && cfg(r).stack) return take(r, p);
     if (U.drawnId) return pass(r, p);
     drawAct(r, p, true);
@@ -224,12 +242,13 @@ module.exports = function init({ io, clamp, setTimer, clearTimer, byId, sync }) 
   }
   // Mercy Rule biasa (25 kartu). Mode Ilegal dengan Last Chance: tidak ada Mercy; di 100 kartu pemain
   // masuk LAST CHANCE (sekali per game): buang minimal 80 kartu dalam 5 giliran sendiri atau tersingkir.
-  const LC_NEED = 80, LC_TURNS = 5, LC_AT = 100; const UCNAME = { R: 'Merah', B: 'Biru', Y: 'Kuning', G: 'Hijau' };
+  const LC_NEED = 80, LC_TURNS = 5, LC_AT = 100; const { lcOrder } = require('../public/lcsolve.js');
+  const UCNAME = { R: 'Merah', B: 'Biru', Y: 'Kuning', G: 'Hijau' };
   const lcOn = (r, pid) => !!(r.u.lc && r.u.lc[pid]);
   // batas kartu per warna untuk satu giliran Last Chance (diacak tiap giliran, sengaja pelit)
-  const CAPW = [[0, 20], [1, 20], [2, 22], [3, 14], [4, 9], [5, 5], [6, 3], [7, 2], [8, 2], [10, 1], [12, 1], [14, 1]];
+  const CAPW = [[0, 15], [1, 20], [2, 21], [3, 14], [4, 9], [5, 6], [6, 4], [8, 3], [10, 3], [12, 2], [15, 2], [20, 1]];
   const rollCap = () => { let x = crypto.randomInt(100); for (const [v, w] of CAPW) { x -= w; if (x < 0) return v; } return 1; };
-  const rollCaps = () => ({ R: rollCap(), B: rollCap(), Y: rollCap(), G: rollCap() });
+  const rollCaps = () => ({ R: rollCap(), B: rollCap(), Y: rollCap(), G: rollCap(), W: rollCap() });
   function checkMercy(r, pid) {
     const U = r.u; const c = cfg(r); const p = byId(r, pid);
     if (U.elim[pid]) return false;
@@ -275,15 +294,15 @@ module.exports = function init({ io, clamp, setTimer, clearTimer, byId, sync }) 
     const ids = Array.isArray(d.ids) ? [...new Set(d.ids)] : [];
     const cards = ids.map((id) => U.hands[p.id].find((x) => x.id === id));
     if (!cards.length || cards.some((x) => !x)) return err(p, 'Kartu tidak valid.');
-    const faces = cards.map((x) => x.l);
-    if (faces.some((f) => !LIGHT.includes(f.c))) return err(p, 'Kartu Wild tidak bisa dibuang dengan cara ini.');
-    if (!firstOK(r, faces[0])) return err(p, 'Kartu pertama harus cocok dengan kartu di meja (warna atau angka).');
-    for (let k = 1; k < faces.length; k++) if (faces[k].c !== faces[k - 1].c && faces[k].v !== faces[k - 1].v) return err(p, 'Kartu berwarna sama boleh apa saja, tapi pindah warna harus dengan angka yang sama.');
-    const cnt = { R: 0, B: 0, Y: 0, G: 0 }; for (const f of faces) cnt[f.c]++;
-    for (const c of LIGHT) if (cnt[c] > t.caps[c]) return err(p, `Batas giliran ini: ${UCNAME[c]} maksimal ${t.caps[c]} kartu.`);
+    const cnt = { R: 0, B: 0, Y: 0, G: 0, W: 0 };
+    for (const x of cards) { if (!(x.l.c in cnt)) return err(p, 'Kartu tidak bisa dibuang.'); cnt[x.l.c]++; }
+    for (const c of ['R', 'B', 'Y', 'G', 'W']) if (cnt[c] > (t.caps[c] || 0)) return err(p, `Batas giliran ini: ${c === 'W' ? 'Wild' : UCNAME[c]} maksimal ${t.caps[c] || 0} kartu.`);
+    const ord = lcOrder(cards.map((x) => ({ f: x.l, x })), (it) => firstOK(r, it.f));
+    if (!ord) return err(p, 'Rangkaian tidak sah: kartu pertama harus cocok dengan meja, dan pindah warna butuh angka yang sama (di dalam satu warna bebas).');
+    cards.splice(0, cards.length, ...ord.map((it) => it.x)); const faces = cards.map((x) => x.l);
     U.hands[p.id] = U.hands[p.id].filter((x) => !ids.includes(x.id));
     for (const x of cards) U.pile.push(x);
-    U.top = cards[cards.length - 1]; U.color = faces[faces.length - 1].c; if (U.pile.length > 12) U.pile.splice(0, U.pile.length - 12);
+    U.top = cards[cards.length - 1]; { const lc = [...faces].reverse().find((f) => f.c !== 'W'); if (lc) U.color = lc.c; } if (U.pile.length > 12) U.pile.splice(0, U.pile.length - 12);
     fx(r, 'dump', { pid: p.id, n: cards.length, cards: cards.slice(-6).map((x) => ({ f: x.l, nm: true })), cnt, done: e.done + cards.length, need: e.need });
     say(r, `${p.name} membuang ${cards.length} kartu. (${Math.min(e.done + cards.length, e.need)}/${e.need})`);
     if (lcAdd(r, p.id, cards.length)) return;
@@ -353,9 +372,9 @@ module.exports = function init({ io, clamp, setTimer, clearTimer, byId, sync }) 
   }
   function bomb(r, p) {
     const U = r.u; const ps = alive(r); const pool = [];
-    for (const q of ps) {
+    for (const q of ps) { // kartu terlarang (BAN) tidak ikut diacak
       const keep = [];
-      for (const card of U.hands[q.id]) { if (crypto.randomInt(100) < 42) keep.push(card); else pool.push({ card, from: q.id }); }
+      for (const card of U.hands[q.id]) { if (banAny(r, card.l) || crypto.randomInt(100) < 42) keep.push(card); else pool.push({ card, from: q.id }); }
       U.hands[q.id] = keep;
     }
     for (let i = pool.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [pool[i], pool[j]] = [pool[j], pool[i]]; }
@@ -364,7 +383,7 @@ module.exports = function init({ io, clamp, setTimer, clearTimer, byId, sync }) 
     for (const q of ps) if (!U.hands[q.id].length) giveOne(r, q.id); // tidak ada yang tiba-tiba kosong
     let changed = false;
     if (crypto.randomInt(100) < 55) {
-      let top; do { top = makeCard(r); } while (!(DIGITS.includes(top.l.v) && top.l.c !== 'W'));
+      const top = digitCard(r);
       U.pile[U.pile.length - 1] = top; U.top = top; U.color = top.l.c; changed = true;
     }
     clearUno(r); U.drawnId = null;
@@ -546,6 +565,7 @@ module.exports = function init({ io, clamp, setTimer, clearTimer, byId, sync }) 
     let color = null;
     if (last.c === 'W' && last.v !== 'RO' && !KEEPCOL.has(last.v)) {
       if (!pal(U).includes(d.color)) return err(p, 'Pilih warna dulu.');
+      if (!colorsFor(r, p.id).includes(d.color)) return err(p, 'Warna itu kena BAN, pilih warna lain.');
       color = d.color;
     }
     let target = null;
@@ -644,7 +664,7 @@ module.exports = function init({ io, clamp, setTimer, clearTimer, byId, sync }) 
     const victim = step(r, i, 1);
     const vp = r.players[victim];
     if ((roul || wc) && c.il && shieldHit(r, vp.id, 'draw')) {
-      if (roul) U.color = pal(U)[crypto.randomInt(4)];
+      if (roul) U.color = rndColor(r, vp.id);
       return advance(r, victim);
     }
     if (roul) {
@@ -684,6 +704,7 @@ module.exports = function init({ io, clamp, setTimer, clearTimer, byId, sync }) 
     const U = r.u;
     if (!U.await || !p || U.await.pid !== p.id) return;
     if (!pal(U).includes(color)) return err(p, 'Warna tidak valid.');
+    if (!colorsFor(r, p.id).includes(color)) return err(p, 'Warna itu kena BAN, pilih warna lain.');
     U.await = null; U.color = color;
     fx(r, 'color', { c: color });
     drawUntilColor(r, p.id, color);
