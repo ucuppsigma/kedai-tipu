@@ -144,6 +144,7 @@ function ilChalRes(e) {
     const at = unPos(e.target); const col = e.ok ? '#3fd86a' : '#ff4a3a';
     ilVerdict(e.ok, { x: innerWidth / 2, y: innerHeight * 0.42 }, at);
     const to = unCenter(); const from = unPos(e.ben);
+    if (e.give) { setTimeout(() => unTag(`${esc(ben.name)} memilih ${e.n} kartu untuk dihibahkan!`, '#7be08e', { x: from.x, y: from.y - 20 }, 24), 900); return; }
     for (let i = 0; i < Math.min(5, e.n); i++) unArc(cardBack(), from, to, { w: 62, ms: 520, delay: 900 + i * 90, r: 30 + i * 30, lift: -80, land: () => { if (i === 0) tone('repair'); } });
     setTimeout(() => unTag(`${esc(ben.name)} buang ${e.n} kartu`, '#7be08e', { x: from.x, y: from.y - 20 }, 26), 1100);
     if (!e.ok) setTimeout(() => unCry(e.target, '😭'), 600);
@@ -198,7 +199,7 @@ function unFxIl(k, e) {
       setTimeout(() => { unFlash('#ff2a1a', 0.65); unShake(2.6, 900); unCrack(c); unRingAt(c, '#ff2a1a', 1000, 6, 12); unRingAt(c, '#fff', 600, 2, 6); unSparks(c, ['#ff2a1a', '#fff', '#555'], 70, 420, 1300); ilBolt(c, '#ff6a5a', 6); tone('bang'); }, 640);
       ilRain('⛓️', 22, 1400, 62);
       const cap = unLayer(`left:50%;top:${c.y + sz * 0.62}px;z-index:90;font:900 ${Math.min(58, innerWidth / 9)}px 'Arial Black',Impact;color:#fff;-webkit-text-stroke:3px #7a0000;letter-spacing:5px;white-space:nowrap;text-shadow:0 0 26px #ff2a1a`, 3000); cap.textContent = 'TERLARANG!'; cap.animate([{ transform: 'translate(-50%,0) scale(3.5) rotate(-6deg)', opacity: 0 }, { transform: 'translate(-50%,0) scale(.92) rotate(-2deg)', opacity: 1, offset: 0.3 }, { transform: 'translate(-50%,0) scale(1) rotate(-2deg)', opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: 2900, delay: 500, fill: 'both' });
-      const sub2 = unLayer(`left:50%;top:${c.y + sz * 0.62 + 64}px;z-index:90;font:700 ${Math.min(20, innerWidth / 24)}px Arial;color:#ffd0c8;white-space:nowrap;text-shadow:0 2px 4px #000`, 3200); sub2.textContent = (val ? 'Kartu ini (semua warna)' : 'Semua kartu ' + UCN[e.c]) + ' tidak bisa dimainkan sampai game selesai'; sub2.animate([{ transform: 'translate(-50%,0)', opacity: 0 }, { transform: 'translate(-50%,0)', opacity: 1, offset: 0.25 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: 3000, delay: 700, fill: 'both' });
+      const sub2 = unLayer(`left:50%;top:${c.y + sz * 0.62 + 64}px;z-index:90;font:700 ${Math.min(20, innerWidth / 24)}px Arial;color:#ffd0c8;white-space:nowrap;text-shadow:0 2px 4px #000`, 3200); sub2.textContent = (val ? 'Kartu ini (hanya warna ' + UCN[e.cc || 'R'].toLowerCase() + ')' : 'Semua kartu ' + UCN[e.c]) + ' tidak bisa dimainkan sampai game selesai'; sub2.animate([{ transform: 'translate(-50%,0)', opacity: 0 }, { transform: 'translate(-50%,0)', opacity: 1, offset: 0.25 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: 3000, delay: 700, fill: 'both' });
       // label terbang ke papan larangan
       setTimeout(() => { const b = unRect(document.querySelector('#unBanC')); const chip = unXCard(bf, 64); unArc(chip, c, { x: 100, y: Math.max(80, b.y) }, { w: 90, ms: 800, lift: -80, r: 0, s0: 1.8, sm: 1.4, s1: 0.7, land: () => { unRingAt({ x: 90, y: Math.max(80, b.y) }, '#ff3a2a', 200, 2, 4); tone('point'); } }); }, 2300);
       // yang kebal: kubah perisai pecah
@@ -238,6 +239,7 @@ function unFxIl(k, e) {
     case 'chal': ilVs(e.by, e.target); break;
     case 'chalpick': { const a = unPos(e.by); unArc(cardBack(), a, unCenter(), { w: 64, ms: 500, lift: -70, r: 20, land: () => { unRingAt(unCenter(), '#c77dff', 220, 2, 5); tone('card'); } }); break; }
     case 'chalres': ilChalRes(e); break;
+    case 'chalgive': { const f = unPos(e.from), t = unPos(e.to); for (let i = 0; i < Math.min(8, e.n); i++) unArc(cardBack(), f, t, { w: 62, ms: 620, delay: i * 110, r: 20 + i * 20, lift: -90, land: () => { if (i === 0) tone('repair'); unRingAt(t, '#ffd23a', 260, 2, 5); } }); setTimeout(() => unTag(`+${e.n} kartu hibah!`, '#ffd23a', { x: t.x, y: t.y - 30 }, 28), 500); break; }
     case 'lastchance': {
       const at = unPos(e.pid); const c = unCenter(); const nm = (unPl(e.pid) || {}).name || '';
       const st = ilStage(3200, 'radial-gradient(#4a000000 0,#2a0000e6 80%)', 89);

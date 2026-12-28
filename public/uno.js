@@ -9,7 +9,7 @@ const UKEEP = new Set(['IM', 'BM', 'CH', 'AL', 'BW']);
 const UBANN = { S: 'LEWATI', R: 'BALIK', D2: '+2', D4: '+4', D8: '+8', DA: 'BUANG SEMUA', SE: 'LEWATI SEMUA', SR: 'SKIP-BALIK', WR4: 'WILD +4 BALIK', W6: '+6', W10: '+10', W20: '+20', W50: '+50', RO: 'ROULETTE', AL: '+ALL', BM: 'BOMB', CH: 'CHALLENGE', ES: 'ESCAPE', RB: 'REV. GALAKSI', GX: 'BATAL+', IM: 'IMUN' };
 const unBanLbl = (v) => UBANN[v] || v;
 const UTERM = ['F', 'DA', 'SE'];
-const UN = { sel: [], seen: new Set(), lastGame: '', pick: null, bb: null, banM: null };
+const UN = { sel: [], seen: new Set(), lastGame: '', pick: null, bb: null, banM: null, give: [] };
 const unMe = () => state.players.find((p) => p.id === state.you);
 const unPl = (id) => state.players.find((p) => p.id === id);
 
@@ -207,7 +207,8 @@ function unGame() {
   const dumpMode = lcCan && !UN.lcNormal;
   if (!dumpMode) UN.dsel = [];
   UN.dsel = (UN.dsel || []).filter((id) => u.hand.some((c) => c.id === id));
-  const aw = u.await; const chalMe = !!(aw && aw.type === 'chal' && aw.pid === s.you); const chalPick = chalMe && aw.stage === 'pick';
+  const aw = u.await; const chalMe = !!(aw && aw.type === 'chal' && aw.pid === s.you); const chalPick = chalMe && aw.stage === 'pick'; const chalGive = chalMe && aw.stage === 'give';
+  if (!chalGive) UN.give = [];
   if (!chalPick) UN.chalSel = null;
   const hand = u.hand.slice().sort((a, b) => ORDC.indexOf(a.f.c) - ORDC.indexOf(b.f.c) || ORDV.indexOf(a.f.v) - ORDV.indexOf(b.f.v));
   UN.sel = UN.sel.filter((id) => hand.some((c) => c.id === id) && myTurn);
@@ -273,6 +274,8 @@ function unGame() {
   else if (u.fin) hint = `${esc(unPl(u.fin.pid).name)} kartunya habis! Tekan DORR sebelum dia UNO GAME!`;
   else if (myUno) hint = 'Sisa 1 kartu! Tekan UNO sebelum ada yang DORR!';
   else if (u.uno && !myTurn) hint = `${esc(unPl(u.uno.pid).name)} sisa 1 kartu! Tekan DORR!`;
+  else if (chalGive) hint = `⚔ Tebakanmu BENAR! Pilih ${aw.n} kartu untuk DIHIBAHKAN ke ${esc(unPl(aw.by).name)} (${UN.give.length}/${aw.n})`;
+  else if (aw && aw.type === 'chal' && aw.stage === 'give') hint = `${esc(unPl(aw.pid).name)} memilih ${aw.n} kartu untuk dihibahkan ke ${esc(unPl(aw.by).name)}…`;
   else if (aw && aw.type === 'chal') hint = chalPick ? '⚔ Pilih 1 kartu dari tanganmu sebagai kartu rahasia' : chalMe ? '⚔ Tebak kartu rahasia di tengah layar!' : aw.stage === 'pick' ? `${esc(unPl(aw.by).name)} sedang memilih kartu rahasia…` : `${esc(unPl(aw.pid).name)} sedang menebak…`;
   else if (aw && aw.type === 'ban') hint = aw.pid === s.you ? `🚫 BAN CARD! Pilih ${aw.kind === 'val' ? 'angka/simbol' : 'warna'} yang dilarang untuk SEMUA pemain` : `${esc(unPl(aw.pid).name)} sedang memilih BAN…`;
   else if (aw && aw.pid === s.you) hint = '🎰 Pilih warna!';
@@ -287,6 +290,7 @@ function unGame() {
   if (dumpMode) act.push(`<button class="ub" id="unDAuto">⚡ Auto-pilih terbanyak</button>`);
   if (dumpMode && UN.dsel.length) act.push(`<button class="ub go" id="unDump" ${unLcCheck(u, lcMe).ok ? '' : 'disabled style="opacity:.45"'}>Buang ${UN.dsel.length} kartu</button><button class="ub" id="unDClear">Batal</button>`);
   if (bbOn) act.push(`<button class="ub red" id="unBB">⛓ BAN BREAK: buang ${UN.bb ? 'kartu ini' : '1 kartu'}</button>`);
+  if (chalGive) act.push(`<button class="ub go" id="unGiveGo" ${UN.give.length === aw.n ? '' : 'disabled style="opacity:.5"'}>Hibahkan ${UN.give.length}/${aw.n} kartu</button>`);
   if (chalPick) act.push(`<button class="ub go" id="unChalGo" ${UN.chalSel ? '' : 'disabled'}>Kunci kartu ini</button>`);
   if (myTurn && u.pending) act.push(`<button class="ub red" id="unTake">Ambil +${u.pending.n}</button>`);
   else if (needDraw && !UN.sel.length && !dumpMode) act.push('<button class="ub" id="unDrawBtn">Ambil kartu</button>');
@@ -299,9 +303,14 @@ function unGame() {
   const n = rest.length; const mid = (n - 1) / 2; const stp = Math.min(4, 36 / Math.max(1, n));
   const BIGN = 80; // kipas tetap bengkok sampai 80 kartu, baru berubah rata
   handC.classList.toggle('big', n > BIGN);
-  { const cw = parseFloat(getComputedStyle(handC.querySelector('.uc') || handC).width) || 66; const avail = Math.max(200, handC.clientWidth - 120);
-    const stepW = n > 1 ? Math.max(10, Math.min(cw - 14, (avail - cw) / (n - 1))) : cw;
-    handC.style.setProperty('--ov', (n > 1 ? Math.round(stepW - cw) : -14) + 'px'); }
+  { const ovOrig = n > 8 ? -Math.min(46, Math.round((n - 8) * 3 + 18)) : -14;
+    let ov = ovOrig;
+    if (n > 26) { // banyak kartu: rapatkan supaya muat, tapi jangan lebih padat dari 60% susunan awal (HP tetap bisa digeser)
+      const first = handC.querySelector('.uc'); const cw = Math.min(120, Math.max(40, (first && first.offsetWidth) || 66));
+      const stepO = cw + ovOrig; const fit = (Math.max(200, handC.clientWidth - 120) - cw) / (n - 1);
+      ov = Math.round(Math.max(stepO * 0.6, Math.min(stepO, fit)) - cw);
+    }
+    handC.style.setProperty('--ov', ov + 'px'); }
   const live = new Set(hand.map((c) => c.id));
   for (const [id, el] of UN.els) if (!live.has(id)) { el.remove(); UN.els.delete(id); }
   let nNew = 0;
@@ -311,8 +320,8 @@ function unGame() {
     const chain = lastSel && unCanChain(lastSel, c);
     const dOk = dumpMode && !UN.dsel.includes(c.id) && unDumpRoom(c, lcMe.caps);
     const ok = chalPick || (dumpMode ? dOk : myTurn && (lastSel ? chain : c.ok));
-    el.className = `uc ${el.classList.contains('img') ? 'img' : ''} ${el.classList.contains('nm') ? 'nm' : ''} ${el.classList.contains('wild') ? 'wild' : ''} ${el.classList.contains('dk') ? 'dk' : ''} ${ok ? 'ok' : myTurn ? 'dim' : ''} ${chain ? 'chain' : ''} ${UN.chalSel === c.id ? 'chalsel' : ''} ${UN.dsel.includes(c.id) || UN.bb === c.id ? 'dsel' : ''} ${c.bn ? 'banned' : ''} ${el.classList.contains('dealt') ? 'dealt' : ''}`.replace(/\s+/g, ' ');
-    const big = n > BIGN; const tyk = Math.min(0.8, 80 / Math.max(1, mid * mid)); el.style.setProperty('--rot', big ? '0deg' : ((i - mid) * stp).toFixed(1) + 'deg'); el.style.setProperty('--ty', big ? '0px' : (Math.pow(i - mid, 2) * tyk).toFixed(1) + 'px');
+    el.className = `uc ${el.classList.contains('img') ? 'img' : ''} ${el.classList.contains('nm') ? 'nm' : ''} ${el.classList.contains('wild') ? 'wild' : ''} ${el.classList.contains('dk') ? 'dk' : ''} ${ok ? 'ok' : myTurn ? 'dim' : ''} ${chain ? 'chain' : ''} ${UN.chalSel === c.id ? 'chalsel' : ''} ${UN.dsel.includes(c.id) || UN.bb === c.id || UN.give.includes(c.id) ? 'dsel' : ''} ${c.bn ? 'banned' : ''} ${el.classList.contains('dealt') ? 'dealt' : ''}`.replace(/\s+/g, ' ');
+    const big = n > BIGN; const tyk = n <= 26 ? 0.8 : Math.min(0.8, 125 / Math.max(1, mid * mid)); el.style.setProperty('--rot', big ? '0deg' : ((i - mid) * stp).toFixed(1) + 'deg'); el.style.setProperty('--ty', big ? '0px' : (Math.pow(i - mid, 2) * tyk).toFixed(1) + 'px');
     if (handC.children[i] !== el) handC.insertBefore(el, handC.children[i] || null);
   });
   while (handC.children.length > rest.length) handC.lastElementChild.remove();
@@ -344,13 +353,14 @@ function unGame() {
     const by = unPl(aw.by), tg = unPl(aw.target);
     const head = `<div class="unChalH"><span>${esc(by.name)}</span><i>⚔</i><span>${esc(tg.name)}</span></div>`;
     if (aw.stage === 'pick') chH = `<div class="unChal">${head}<div class="unChalS">${chalPick ? 'Pilih 1 kartu di tanganmu. Lawan harus menebaknya dari 3 pilihan.' : `${esc(by.name)} sedang memilih kartu rahasia…`}</div><div class="unChalQ">${cardBack()}<b>?</b></div></div>`;
+    else if (aw.stage === 'give') chH = `<div class="unChal">${head}<div class="unChalS">${chalMe ? `Tebakanmu benar! Ketuk ${aw.n} kartu di tanganmu untuk dihibahkan ke ${esc(by.name)}.` : `${esc(tg.name)} menebak benar dan sedang memilih ${aw.n} kartu untuk dihibahkan ke ${esc(by.name)}…`}</div></div>`;
     else chH = `<div class="unChal">${head}<div class="unChalS">${chalMe ? `Tebak! Kartu rahasia ${esc(by.name)} yang mana?` : `${esc(tg.name)} sedang menebak…`}</div><div class="unChalO">${aw.opts.map((f, i) => `<button class="unOpt" data-opt="${i}" ${chalMe ? '' : 'disabled'}>${card(f, { nm: true })}</button>`).join('')}</div></div>`;
   }
   unSet($('#unChalC'), chH);
   // papan kartu terlarang
   let bnH = '';
   if (u.bans && u.bans.length) {
-    bnH = `<div class="unBan"><div class="h">🚫 DILARANG <b>${u.bans.length}</b></div><div class="g">${u.bans.map((b) => { const imm = (b.ex || []).includes(s.you); const who = unPl(b.by); const tt = `${who ? who.name : ''}${(b.ex || []).length ? ' · kebal: ' + b.ex.map((i) => (unPl(i) || {}).name).join(', ') : ''}`; const f = b.k === 'val' ? unBanFace(b.v, b.cc) : { c: b.c, v: 'BN' }; return `<div class="it ${imm ? 'imm' : ''}" title="${esc(tt)}">${unXCard(f, 52)}<em>${b.k === 'val' ? 'semua warna' : 'semua ' + UCN[b.c].toLowerCase()}</em>${imm ? '<u>🛡 kebal</u>' : ''}</div>`; }).join('')}</div></div>`;
+    bnH = `<div class="unBan"><div class="h">🚫 DILARANG <b>${u.bans.length}</b></div><div class="g">${u.bans.map((b) => { const imm = (b.ex || []).includes(s.you); const who = unPl(b.by); const tt = `${who ? who.name : ''}${(b.ex || []).length ? ' · kebal: ' + b.ex.map((i) => (unPl(i) || {}).name).join(', ') : ''}`; const f = b.k === 'val' ? unBanFace(b.v, b.cc) : { c: b.c, v: 'BN' }; return `<div class="it ${imm ? 'imm' : ''}" title="${esc(tt)}">${unXCard(f, 52)}<em>${b.k === 'val' ? 'hanya ' + UCN[b.cc || 'R'].toLowerCase() : 'semua ' + UCN[b.c].toLowerCase()}</em>${imm ? '<u>🛡 kebal</u>' : ''}</div>`; }).join('')}</div></div>`;
   }
   unSet($('#unBanC'), bnH);
   if (aw && aw.type === 'ban' && aw.pid === s.you) { if (!UN.banM) unBanPick(aw); } else if (UN.banM) { UN.banM.remove(); UN.banM = null; UN.pick = null; }
@@ -393,7 +403,7 @@ function unBanPick(aw) {
       const cols = vals.filter((v) => !WILDBAN.has(v)); const wl = vals.filter((v) => WILDBAN.has(v));
       body = `<div class="unBanCards">${cols.map((v) => `<button class="bc" data-v="${v}">${card({ c: cc, v }, { nm: true, style: '--w:62px' })}</button>`).join('')}</div>${wl.length ? `<div class="unBanSep">Kartu Wild / spesial</div><div class="unBanCards">${wl.map((v) => `<button class="bc" data-v="${v}">${card({ c: 'W', v }, { nm: true, style: '--w:62px' })}</button>`).join('')}</div>` : ''}`;
     } else body = `<div class="unCols">${(aw.cols || []).map((c) => `<button data-c="${c}" style="--c:${UC[c]}">${UCN[c]}</button>`).join('')}</div>`;
-    const m = unModal(`<h3 style="color:#ff5a4a">🚫 BAN CARD</h3><div style="text-align:center;margin:-4px 0 10px;color:#ffd0c8;font-size:13px">${aw.kind === 'val' ? 'Ketuk kartu yang mau DILARANG untuk semua pemain (semua warna) sampai game berakhir.' : 'Pilih warna yang DILARANG untuk semua pemain sampai game berakhir. Kartu Wild tidak terpengaruh.'}</div>${body}`);
+    const m = unModal(`<h3 style="color:#ff5a4a">🚫 BAN CARD</h3><div style="text-align:center;margin:-4px 0 10px;color:#ffd0c8;font-size:13px">${aw.kind === 'val' ? `Ketuk kartu ${UCN[aw.cc || 'R'].toUpperCase()} yang mau DILARANG untuk semua pemain sampai game berakhir. Hanya berlaku untuk warna ${UCN[aw.cc || 'R'].toLowerCase()}.` : 'Pilih warna yang DILARANG untuk semua pemain sampai game berakhir. Kartu Wild tidak terpengaruh.'}</div>${body}`);
     h.m = m;
     m.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const pick = b.dataset.v || b.dataset.c; if (!pick) return; UN.banM = null; UN.pick = null; m.remove(); socket.emit('u', { a: 'ban', pick }); };
   }
@@ -431,6 +441,7 @@ function unClickCard(id) {
     if (!unDumpRoom(c, lcm.caps)) return tone('alarm');
     UN.dsel.push(id); tone('click'); return renderUno();
   }
+  if (aw && aw.type === 'chal' && aw.stage === 'give' && aw.pid === state.you) { const k = UN.give.indexOf(id); if (k >= 0) UN.give.splice(k, 1); else if (UN.give.length < aw.n) UN.give.push(id); else return tone('alarm'); tone('click'); return renderUno(); }
   if (aw && aw.type === 'chal' && aw.stage === 'pick' && aw.pid === state.you) { UN.chalSel = UN.chalSel === id ? null : id; tone('click'); return renderUno(); }
   if (state.phase !== 'play' || u.turnId !== state.you || u.await) return;
   const i = UN.sel.indexOf(id);
@@ -460,6 +471,7 @@ $('#unGame').addEventListener('click', (e) => {
   if (id === 'unDClear') { UN.dsel = []; renderUno(); }
   if (id === 'unDAuto') { const u = state.u; const lc = (u.lc || []).find((x) => x.pid === state.you); if (lc && lc.caps) { UN.dsel = LCS.lcBest(u.hand, lc.caps, (it) => it.ok).map((x) => x.id); tone('click'); renderUno(); } }
   if (id === 'unLcMode') { UN.lcNormal = !UN.lcNormal; UN.sel = []; UN.dsel = []; renderUno(); }
+  if (id === 'unGiveGo') { socket.emit('u', { a: 'chalgive', ids: UN.give }); UN.give = []; }
   if (id === 'unChalGo' && UN.chalSel) { socket.emit('u', { a: 'chalpick', id: UN.chalSel }); UN.chalSel = null; }
   if (id === 'unClear') { UN.sel = []; renderUno(); }
   if (id === 'unSpecTgl') { UN.specHide = !UN.specHide; try { localStorage.setItem('unSpecHide', UN.specHide ? '1' : '0'); } catch (_) {} const e2 = $('#unSpecC'); if (e2) e2._h = null; return renderUno(); }
