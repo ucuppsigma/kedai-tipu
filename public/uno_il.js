@@ -167,8 +167,48 @@ function unFxIl(k, e) {
         for (let i = 0; i < 24; i++) { const sh = unLayer(`left:${at.x}px;top:${at.y}px;width:${ilRnd(16, 44)}px;height:${ilRnd(16, 44)}px;background:linear-gradient(135deg,#fff,${col});clip-path:polygon(25% 0,100% 15%,80% 100%,0 70%);z-index:90;opacity:.95`, 1100); const a = ilRnd(0, 6.28), d = ilRnd(90, 260); sh.animate([{ transform: 'translate(-50%,-50%) rotate(0) scale(.6)', opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d + 90}px) rotate(${ilRnd(-600, 600)}deg) scale(1)`, opacity: 0 }], { duration: 1000, easing: 'cubic-bezier(.15,.7,.3,1)', fill: 'forwards' }); }
         unRingAt(at, col, 520, 4, 9); unRingAt(at, '#ffe14a', 380, 2, 6); unSparks(at, [col, '#fff', '#ffe14a'], 46, 250, 1000);
         const gh = unLayer(`left:${at.x}px;top:${at.y - 30}px;z-index:91;width:120px`, 1400); gh.innerHTML = card({ c: 'W', v: 'IM' }, { nm: true, style: '--w:120px' }); gh.animate([{ transform: 'translate(-50%,-50%) scale(.3)', opacity: 0, filter: 'blur(6px)' }, { transform: 'translate(-50%,-90%) scale(1.15)', opacity: 0.95, filter: 'blur(0)', offset: 0.3 }, { transform: 'translate(-50%,-150%) scale(1)', opacity: 0, filter: 'blur(4px)' }], { duration: 1300, fill: 'forwards' });
-        const t = { draw: 'DENDA HANGUS', skip: 'TIDAK DILEWATI', rev: 'TIDAK DIBALIK' }[e.kind] || ''; setTimeout(() => unTag(t, '#9ee7ff', { x: at.x, y: at.y - 70 }, 24), 450); unSeatHit(e.pid, col); tone('subok');
+        const t = { draw: 'DENDA HANGUS', skip: 'TIDAK DILEWATI', rev: 'TIDAK DIBALIK', ban: 'KEBAL BAN!' }[e.kind] || ''; setTimeout(() => unTag(t, '#9ee7ff', { x: at.x, y: at.y - 70 }, 24), 450); unSeatHit(e.pid, col); tone('subok');
       }, 360);
+      break;
+    }
+    case 'banpick': { // kartu BAN keluar: palu raksasa dan rantai, sebelum pemain memilih
+      const c = unCenter(); const val = e.kind === 'val';
+      setTimeout(() => {
+        const st = ilStage(2300, 'radial-gradient(#3a0000aa,#080000f4 75%)'); ilRays(st, '#ff2a1a', c, 2300, 1500);
+        ilGiant(st, val ? { c: 'R', v: 'BN' } : { c: 'W', v: 'BW' }, { x: c.x, y: c.y - 10 }, Math.min(innerHeight * 0.34, 255), 2250, { glow: '#ff2a1a', out: 1.5, r0: -8 });
+        const h = document.createElement('div'); h.style.cssText = `position:absolute;left:${c.x + 40}px;top:${c.y - 150}px;font-size:${Math.min(innerHeight * 0.3, 210)}px;line-height:1;transform-origin:85% 90%;filter:drop-shadow(0 0 22px #ff2a1a)`; h.textContent = '🔨'; st.appendChild(h);
+        h.animate([{ transform: 'translate(160px,-420px) rotate(70deg) scale(1.4)', opacity: 0 }, { transform: 'translate(160px,-220px) rotate(60deg) scale(1.3)', opacity: 1, offset: 0.3 }, { transform: 'translate(0,0) rotate(-35deg) scale(1)', opacity: 1, offset: 0.46 }, { transform: 'translate(0,0) rotate(-35deg) scale(1)', opacity: 1, offset: 0.7 }, { transform: 'translate(0,0) rotate(-35deg) scale(1)', opacity: 0 }], { duration: 2000, fill: 'forwards', easing: 'cubic-bezier(.6,0,.9,.4)' });
+        setTimeout(() => { unFlash('#ff2a1a', 0.55); unShake(2.4, 800); unCrack(c); unRingAt(c, '#ff2a1a', 900, 5, 11); unSparks(c, ['#ff2a1a', '#fff', '#ffb03a'], 60, 380, 1200); tone('bang'); }, 950);
+        ilRain('⛓️', 18, 1300, 58);
+        const cap = unLayer(`left:50%;top:${c.y + Math.min(innerHeight * 0.27, 215)}px;z-index:90;font:900 ${Math.min(52, innerWidth / 10)}px 'Arial Black',Impact;color:#fff;-webkit-text-stroke:3px #7a0000;letter-spacing:6px;white-space:nowrap;text-shadow:0 0 24px #ff2a1a`, 2200); cap.textContent = 'BAN CARD'; cap.animate([{ transform: 'translate(-50%,0) scale(3)', opacity: 0 }, { transform: 'translate(-50%,0) scale(.9)', opacity: 1, offset: 0.45 }, { transform: 'translate(-50%,0) scale(1)', opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: 2100, fill: 'forwards' });
+        tone('alarm'); setTimeout(() => tone('alarm'), 500);
+      }, 450);
+      break;
+    }
+    case 'ban': { // larangan resmi: tanda terlarang menghantam layar, kartu yang dilarang terkunci
+      const c = unCenter(); const val = e.kind === 'val'; const col = val ? '#ff3a2a' : UC[e.c];
+      const sz = Math.min(innerHeight * 0.46, 330);
+      const st = ilStage(3200, 'radial-gradient(#4a000000 0,#2a0000e6 70%),#000'); ilRays(st, '#ff2a1a', c, 3200, 1700);
+      const bf = val ? unBanFace(e.v, e.cc) : { c: e.c, v: 'BN' };
+      const sub = document.createElement('div'); sub.style.cssText = `position:absolute;left:${c.x}px;top:${c.y}px;transform:translate(-50%,-50%);filter:drop-shadow(0 0 30px ${col})`; sub.innerHTML = card(bf, { nm: true, style: `--w:${sz * 0.62}px` }); st.appendChild(sub);
+      sub.animate([{ transform: 'translate(-50%,-50%) scale(.2) rotate(-40deg)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.1) rotate(-6deg)', opacity: 1, offset: 0.2 }, { transform: 'translate(-50%,-50%) scale(1) rotate(-4deg)', offset: 0.3 }, { transform: 'translate(-50%,-50%) scale(1) rotate(-4deg)', opacity: 1, offset: 0.85 }, { transform: 'translate(-50%,-50%) scale(.3)', opacity: 0 }], { duration: 3000, fill: 'forwards' });
+      const no = document.createElement('div'); no.style.cssText = `position:absolute;left:${c.x - sz * 0.5}px;top:${c.y - sz * 0.5}px;width:${sz}px;height:${sz}px;filter:drop-shadow(0 0 26px #ff2a1a) drop-shadow(0 10px 0 #000a)`;
+      no.innerHTML = '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="#ff2a1a14" stroke="#ff2a1a" stroke-width="9"/><path d="M20 20 L80 80" fill="none" stroke="#ff2a1a" stroke-width="10" stroke-linecap="round"/></svg>'; st.appendChild(no);
+      no.animate([{ transform: 'scale(5) rotate(-60deg)', opacity: 0 }, { transform: 'scale(5) rotate(-60deg)', opacity: 0, offset: 0.12 }, { transform: 'scale(.9) rotate(4deg)', opacity: 1, offset: 0.3 }, { transform: 'scale(1.06) rotate(0)', offset: 0.36 }, { transform: 'scale(1)', opacity: 1, offset: 0.85 }, { transform: 'scale(1.6)', opacity: 0 }], { duration: 3000, fill: 'forwards' });
+      setTimeout(() => { unFlash('#ff2a1a', 0.65); unShake(2.6, 900); unCrack(c); unRingAt(c, '#ff2a1a', 1000, 6, 12); unRingAt(c, '#fff', 600, 2, 6); unSparks(c, ['#ff2a1a', '#fff', '#555'], 70, 420, 1300); ilBolt(c, '#ff6a5a', 6); tone('bang'); }, 640);
+      ilRain('⛓️', 22, 1400, 62);
+      const cap = unLayer(`left:50%;top:${c.y + sz * 0.62}px;z-index:90;font:900 ${Math.min(58, innerWidth / 9)}px 'Arial Black',Impact;color:#fff;-webkit-text-stroke:3px #7a0000;letter-spacing:5px;white-space:nowrap;text-shadow:0 0 26px #ff2a1a`, 3000); cap.textContent = 'TERLARANG!'; cap.animate([{ transform: 'translate(-50%,0) scale(3.5) rotate(-6deg)', opacity: 0 }, { transform: 'translate(-50%,0) scale(.92) rotate(-2deg)', opacity: 1, offset: 0.3 }, { transform: 'translate(-50%,0) scale(1) rotate(-2deg)', opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: 2900, delay: 500, fill: 'both' });
+      const sub2 = unLayer(`left:50%;top:${c.y + sz * 0.62 + 64}px;z-index:90;font:700 ${Math.min(20, innerWidth / 24)}px Arial;color:#ffd0c8;white-space:nowrap;text-shadow:0 2px 4px #000`, 3200); sub2.textContent = (val ? 'Kartu ini (semua warna)' : 'Semua kartu ' + UCN[e.c]) + ' tidak bisa dimainkan sampai game selesai'; sub2.animate([{ transform: 'translate(-50%,0)', opacity: 0 }, { transform: 'translate(-50%,0)', opacity: 1, offset: 0.25 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: 3000, delay: 700, fill: 'both' });
+      // label terbang ke papan larangan
+      setTimeout(() => { const b = unRect(document.querySelector('#unBanC')); const chip = unXCard(bf, 64); unArc(chip, c, { x: 100, y: Math.max(80, b.y) }, { w: 90, ms: 800, lift: -80, r: 0, s0: 1.8, sm: 1.4, s1: 0.7, land: () => { unRingAt({ x: 90, y: Math.max(80, b.y) }, '#ff3a2a', 200, 2, 4); tone('point'); } }); }, 2300);
+      // yang kebal: kubah perisai pecah
+      (e.ex || []).forEach((pid, i) => setTimeout(() => unFxIl('imun', { pid, kind: 'ban' }), 1500 + i * 350));
+      break;
+    }
+    case 'banbreak': {
+      const at = unPos(e.pid); const c = unCenter();
+      unArc(cardBack(), at, c, { w: 62, ms: 520, lift: -90, r: 360, fade: true });
+      setTimeout(() => { ilEmoji('⛓️', at, 76, 1200); ilEmoji('💥', { x: at.x + 30, y: at.y }, 60, 900); unRingAt(at, '#ffb03a', 380, 3, 7); unSparks(at, ['#ffb03a', '#fff', '#888'], 30, 190, 900); unTag('BAN BREAK!', '#ffb03a', { x: at.x, y: at.y - 40 }, 34); tone('throw'); }, 450);
       break;
     }
     case 'escape': {
@@ -200,14 +240,29 @@ function unFxIl(k, e) {
     case 'chalres': ilChalRes(e); break;
     case 'lastchance': {
       const at = unPos(e.pid); const c = unCenter(); const nm = (unPl(e.pid) || {}).name || '';
-      const st = ilStage(3000, 'radial-gradient(#4a000000 0,#2a0000e6 80%)', 89);
-      const big = document.createElement('div'); big.style.cssText = `position:absolute;left:50%;top:${innerHeight * 0.4}px;font:900 ${Math.min(innerHeight * 0.4, 280)}px 'Arial Black',Impact,sans-serif;color:#ff3a2a;-webkit-text-stroke:6px #fff;paint-order:stroke fill;text-shadow:0 0 50px #ff3a2a,0 10px 0 #000;transform:translate(-50%,-50%);line-height:1`; big.textContent = '100'; st.appendChild(big);
-      big.animate([{ transform: 'translate(-50%,-50%) scale(.2) rotate(-20deg)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.15) rotate(3deg)', opacity: 1, offset: 0.2 }, { transform: 'translate(-48%,-52%) scale(1)', offset: 0.28 }, { transform: 'translate(-52%,-49%) scale(1.02)', offset: 0.34 }, { transform: 'translate(-50%,-50%) scale(1)', offset: 0.4 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.55 }, { transform: 'translate(-50%,-50%) scale(1.8)', opacity: 0 }], { duration: 2000, fill: 'forwards' });
-      const sub = document.createElement('div'); sub.style.cssText = `position:absolute;left:50%;top:${innerHeight * 0.4 + Math.min(innerHeight * 0.22, 150)}px;transform:translateX(-50%);font:900 ${Math.max(18, Math.min(30, innerWidth / 24))}px 'Arial Black',Impact;color:#fff;text-align:center;-webkit-text-stroke:1.5px #000;paint-order:stroke fill;white-space:nowrap`; sub.innerHTML = `${esc(nm)}<br><span style="color:#ffe14a;font-size:.7em">KESEMPATAN TERAKHIR: 3 giliran!</span>`; st.appendChild(sub);
-      sub.animate([{ opacity: 0, transform: 'translateX(-50%) translateY(20px)' }, { opacity: 1, transform: 'translateX(-50%)', offset: 0.2 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: 2800, fill: 'forwards' });
-      unVignette('#ff2a1aaa', 2600, 0.9); unShake(1.6, 800); tone('alarm'); setTimeout(() => tone('alarm'), 500);
-      setTimeout(() => { unFlash('#fff', 0.7); unRingAt(at, '#ff3a2a', 520, 4, 9); unSparks(at, ['#ff3a2a', '#ffd54a', '#fff'], 50, 280, 1100); for (let i = 0; i < 20; i++) unArc(cardBack(), at, { x: c.x + ilRnd(-260, 260), y: c.y + ilRnd(-220, 160) }, { w: 56, ms: 700, delay: i * 35, lift: ilRnd(-200, -60), r: ilRnd(-540, 540), fade: true }); unTag('-20 KARTU', '#7be08e', { x: at.x, y: at.y - 30 }, 34); tone('bang'); }, 1100);
+      const st = ilStage(3200, 'radial-gradient(#4a000000 0,#2a0000e6 80%)', 89);
+      const big = document.createElement('div'); big.style.cssText = `position:absolute;left:50%;top:${innerHeight * 0.38}px;font:900 ${Math.min(innerHeight * 0.4, 280)}px 'Arial Black',Impact,sans-serif;color:#ff3a2a;-webkit-text-stroke:6px #fff;paint-order:stroke fill;text-shadow:0 0 50px #ff3a2a,0 10px 0 #000;transform:translate(-50%,-50%);line-height:1`; big.textContent = '100'; st.appendChild(big);
+      big.animate([{ transform: 'translate(-50%,-50%) scale(.2) rotate(-20deg)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.15) rotate(3deg)', opacity: 1, offset: 0.16 }, { transform: 'translate(-48%,-52%) scale(1)', offset: 0.22 }, { transform: 'translate(-52%,-49%) scale(1.02)', offset: 0.28 }, { transform: 'translate(-50%,-50%) scale(1)', offset: 0.34 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.5 }, { transform: 'translate(-50%,-50%) scale(.55)', opacity: 1, offset: 0.62 }, { transform: 'translate(-50%,-50%) scale(1.9)', opacity: 0 }], { duration: 2100, fill: 'forwards' });
+      const sub = document.createElement('div'); sub.style.cssText = `position:absolute;left:50%;top:${innerHeight * 0.38 + Math.min(innerHeight * 0.22, 150)}px;transform:translateX(-50%);font:900 ${Math.max(18, Math.min(30, innerWidth / 24))}px 'Arial Black',Impact;color:#fff;text-align:center;-webkit-text-stroke:1.5px #000;paint-order:stroke fill;white-space:nowrap`; sub.innerHTML = `${esc(nm)}<br><span style="color:#ffe14a;font-size:.72em">LAST CHANCE: buang ${e.need} kartu dalam ${e.left} giliran!</span>`; st.appendChild(sub);
+      sub.animate([{ opacity: 0, transform: 'translateX(-50%) translateY(20px)' }, { opacity: 1, transform: 'translateX(-50%)', offset: 0.2 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }], { duration: 3000, fill: 'forwards' });
+      unVignette('#ff2a1aaa', 2800, 0.9); unShake(1.6, 800); tone('alarm'); setTimeout(() => tone('alarm'), 500);
+      setTimeout(() => { unFlash('#fff', 0.7); unRingAt(at, '#ff3a2a', 520, 4, 9); unSparks(at, ['#ff3a2a', '#ffd54a', '#fff'], 50, 280, 1100); tone('bang'); }, 1100);
       setTimeout(() => unCry(e.pid, '😰'), 1400); break;
+    }
+    case 'dump': {
+      const at = unPos(e.pid); const c = unCenter(); const col = UC[Object.entries(e.cnt || {}).sort((x, y) => y[1] - x[1])[0][0]] || '#fff';
+      unRingAt(at, col, 340, 2, 6);
+      e.cards.forEach((cd, i) => unArc(card(cd.f, { nm: true }), at, { x: c.x + (i - 2.5) * 12, y: c.y }, { w: 84, ms: 460, delay: i * 70, lift: -120, r: ilRnd(-60, 60), sm: 1.3, land: () => { if (i === e.cards.length - 1) { tone('card'); unThud(); unRingAt(c, col, 300, 2, 7); unSparks(c, [col, '#fff'], 22, 170, 800); } } }));
+      for (let i = 0; i < Math.min(14, e.n); i++) unArc(cardBack(), at, { x: c.x + ilRnd(-160, 160), y: c.y + ilRnd(-90, 90) }, { w: 50, ms: 600, delay: 120 + i * 30, lift: ilRnd(-160, -40), r: ilRnd(-420, 420), fade: true });
+      unTag(`-${e.n}`, col, { x: at.x, y: at.y - 40 }, 44); setTimeout(() => unTag(`${Math.min(e.done, e.need)}/${e.need}`, '#ffe14a', { x: c.x, y: c.y - 70 }, 34), 500); break;
+    }
+    case 'lcwin': {
+      const at = unPos(e.pid); const c = unCenter(); const nm = (unPl(e.pid) || {}).name || '';
+      const st = ilStage(3600, 'radial-gradient(#4a380000 0,#1c1400ee 80%)', 90); ilRays(st, '#ffd54a', { x: innerWidth / 2, y: innerHeight * 0.4 }, 3600, 1700);
+      const t = document.createElement('div'); t.style.cssText = `position:absolute;left:50%;top:${innerHeight * 0.4}px;transform:translate(-50%,-50%);text-align:center;font:900 ${Math.min(innerHeight * 0.16, 110)}px 'Arial Black',Impact,sans-serif;color:#fff3b0;-webkit-text-stroke:4px #6a4800;paint-order:stroke fill;text-shadow:0 0 40px #ffd54a,0 8px 0 #000;line-height:1`; t.innerHTML = `COMEBACK!<div style="font-size:.28em;color:#fff;-webkit-text-stroke:2px #000;margin-top:10px">${esc(nm)} lolos LAST CHANCE dan MENANG!</div>`; st.appendChild(t);
+      t.animate([{ transform: 'translate(-50%,-50%) scale(.1) rotate(-15deg)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.2) rotate(3deg)', opacity: 1, offset: 0.2 }, { transform: 'translate(-50%,-50%) scale(1)', offset: 0.3 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.85 }, { transform: 'translate(-50%,-50%) scale(1.3)', opacity: 0 }], { duration: 3500, fill: 'forwards' });
+      unFlash('#fff', 0.8); unShake(1.8, 700); ilBolt({ x: innerWidth / 2, y: innerHeight * 0.4 }, '#fff27a', 8); unRingAt(at, '#ffd54a', 700, 4, 9); unSparks(at, ['#ffd54a', '#fff', '#ff9a1a'], 60, 340, 1300);
+      ilRain('🪙', 40, 1800, 40); ilRain('👑', 6, 1500, 50); confetti(4200, 1.4); tone('subok'); setTimeout(() => tone('subok'), 400); setTimeout(() => tone('point'), 800); break;
     }
     case 'lcturn': { const at = unPos(e.pid); unRingAt(at, '#ff3a2a', 260, 2, 6); unTag(e.left > 0 ? `sisa ${e.left} giliran` : 'WAKTU HABIS!', '#ff6a5a', { x: at.x, y: at.y - 30 }, 28); tone('alarm'); break; }
   }

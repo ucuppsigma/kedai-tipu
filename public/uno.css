@@ -351,3 +351,62 @@ body.un-mode { background: #0b0a1a; }
 @keyframes ilhex { 0% { opacity: 0; transform: scale(.2); transform-origin: center; } 60% { opacity: 1; } 100% { opacity: .85; } }
 .lcChip { background: #5a0f0a; border-color: #ff3a2a; color: #ffd0c8; animation: unblink .7s infinite alternate; }
 .unSeat.lc .meta { color: #ff6a5a; font-weight: bold; }
+
+.unHand.big { flex-wrap: wrap; align-items: flex-start; justify-content: center; max-height: 36vh; overflow-y: auto; overflow-x: hidden; padding-top: 10px; }
+.unHand.big .uc { --w: 44px; margin: 2px -8px 2px 0; }
+.unHand .uc.dsel { transform: translateY(-14px); box-shadow: 0 0 0 3px #ff6a5a, 0 0 18px #ff3a2a; z-index: 5; }
+.unLc { margin: 0 auto 6px; max-width: min(680px, 96vw); background: #2a0a0acc; border: 2px solid #ff3a2a99; border-radius: 14px; padding: 8px 12px; text-align: center; font-size: 13px; }
+.unLc.on { border-color: #ff3a2a; box-shadow: 0 0 22px #ff3a2a77; }
+.unLc .h { font-size: 15px; color: #ffd0c8; } .unLc .h b { color: #ffe14a; font-size: 17px; }
+.unLc .bar { height: 8px; background: #0008; border-radius: 6px; margin: 5px 0; overflow: hidden; } .unLc .bar i { display: block; height: 100%; background: linear-gradient(90deg, #ff6a3a, #ffe14a); transition: width .4s; }
+.unLc .g { color: #fff; margin-bottom: 4px; } .unLc ul { text-align: left; margin: 4px 0 6px 18px; padding: 0; color: #f3d9c8; font-size: 12px; line-height: 1.4; }
+.unLc .cols { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.unLc .cols button { display: flex; align-items: center; gap: 6px; background: #ffffff14; border: 2px solid var(--c); color: #fff; border-radius: 20px; padding: 4px 10px; cursor: pointer; font: inherit; font-weight: bold; }
+.unLc .cols button i { width: 14px; height: 14px; border-radius: 50%; background: var(--c); } .unLc .cols button em { font-style: normal; font-size: 11px; opacity: .8; }
+.unLc .cols button.used { opacity: .45; text-decoration: line-through; border-style: dashed; } .unLc .cols button:disabled { cursor: default; }
+.unLc .mode { margin-top: 6px; }
+
+.unLc { padding: 5px 10px; margin-bottom: 2px; } .unLc .h { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; font-size: 14px; }
+.unLc .h .bar { display: inline-block; width: 120px; margin: 0; } .unLc .r { font-size: 11.5px; color: #f3d9c8; margin: 3px 0 5px; line-height: 1.3; }
+.unLc .cols button { padding: 2px 9px; font-size: 12px; }
+.unHand.big { max-height: 25vh; }
+
+.unHand.big { width: 100%; box-sizing: border-box; align-self: stretch; }
+
+.unLc .cap { display:flex; align-items:center; gap:6px; border:2px solid var(--c); border-radius:20px; padding:3px 10px; font-weight:bold; background:#ffffff14; } .unLc .cap i { width:14px; height:14px; border-radius:50%; background:var(--c); } .unLc .cap b { color:#ffe14a; } .unLc .cap small { opacity:.7; font-weight:normal; font-size:11px; } .unLc .cap em { font-style:normal; color:#ff8a7a; font-size:11px; }
+
+/* ===== BAN CARD ===== */
+#unBanC { position: absolute; left: 8px; top: 54px; z-index: 30; pointer-events: none; }
+.unBan { background: #1a0606ee; border: 2px solid #ff3a2a; border-radius: 12px; padding: 6px 8px; width: 168px; max-height: 46vh; overflow: auto; box-shadow: 0 0 18px #ff3a2a66; pointer-events: auto; animation: banIn .5s cubic-bezier(.2,1.4,.4,1); }
+.unBan .h { font: 900 13px 'Arial Black', Impact; color: #ff8a7a; letter-spacing: 1px; margin-bottom: 4px; } .unBan .h b { color: #fff; background: #ff3a2a; border-radius: 9px; padding: 0 6px; }
+.unBan .chip { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; background: #ffffff12; border: 1.5px solid #ff3a2a; border-radius: 9px; padding: 3px 7px; margin: 3px 0; position: relative; }
+.unBan .chip::after { content: ''; position: absolute; left: 4px; right: 4px; top: 50%; height: 2px; background: #ff3a2acc; transform: rotate(-4deg); pointer-events: none; }
+.unBan .chip i { width: 13px; height: 13px; border-radius: 50%; background: var(--c); }
+.unBan .chip .sym { font: 900 15px 'Arial Black', Impact; color: #fff; }
+.unBan .chip em { font-style: normal; font-size: 10px; color: #ffb0a4; margin-left: auto; }
+.unBan .chip.imm { border-color: #6fe0ff; } .unBan .chip.imm::after { background: #6fe0ff99; } .unBan .chip.imm em { color: #9ee7ff; }
+.unBan .n { font-size: 10px; color: #9ee7ff; margin-top: 3px; }
+@keyframes banIn { 0% { transform: translateX(-120%) scale(.6); opacity: 0 } 100% { transform: none; opacity: 1 } }
+@keyframes banLock { 0% { transform: scale(3) rotate(-30deg); opacity: 0 } 60% { transform: scale(.9) rotate(4deg); opacity: 1 } 100% { transform: scale(1) rotate(0); opacity: 1 } }
+.uc.banned::after { content: ''; position: absolute; inset: 12% 8%; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='40' fill='%23ff3a2a22' stroke='%23ff3a2a' stroke-width='9'/%3E%3Cpath d='M22 22L78 78' stroke='%23ff3a2a' stroke-width='9' stroke-linecap='round'/%3E%3C/svg%3E") center/contain no-repeat; filter: drop-shadow(0 0 5px #000); animation: banLock .55s cubic-bezier(.2,1.2,.4,1) both; z-index: 4; }
+.unHand .uc.banned { filter: brightness(.62) saturate(.5) !important; }
+.unHand .uc.banned.ok { filter: none !important; }
+.unHand .uc.banned.dsel { transform: translateY(-14px); box-shadow: 0 0 0 3px #ff3a2a, 0 0 16px #ff3a2a; filter: none !important; }
+.unBanG { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; max-height: 52vh; overflow: auto; }
+.unBanG button { background: #2a0a0a; border: 2px solid #ff3a2a; color: #fff; border-radius: 12px; padding: 10px 4px; font: 900 15px 'Arial Black', Impact; cursor: pointer; }
+.unBanG button:hover { background: #ff3a2a; transform: scale(1.06); }
+@media (max-width: 700px) { #unBanC { top: 48px; left: 4px; } .unBan { width: 128px; padding: 4px 6px; max-height: 30vh; } .unBan .chip .sym { font-size: 12px; } }
+
+/* BAN: kartu bersilang */
+.xcard { position: relative; display: inline-block; line-height: 0; }
+.xcard::after { content: ''; position: absolute; inset: -4% -8%; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M12 8L88 92M88 8L12 92' stroke='%23000' stroke-width='15' stroke-linecap='round'/%3E%3Cpath d='M12 8L88 92M88 8L12 92' stroke='%23ff2a1a' stroke-width='9' stroke-linecap='round'/%3E%3C/svg%3E") center/100% 100% no-repeat; }
+.unBan .g { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 6px; }
+.unBan .it { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+.unBan .it em { font-style: normal; font-size: 9px; color: #ffb0a4; line-height: 1.1; } .unBan .it u { text-decoration: none; font-size: 10px; color: #9ee7ff; font-weight: bold; }
+.unBan .it.imm .xcard::after { opacity: .35; }
+.unBanCards { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; max-height: 46vh; overflow: auto; padding: 4px; }
+.unBanCards .bc { background: none; border: 0; padding: 0; cursor: pointer; transition: transform .12s; border-radius: 8px; } .unBanCards .bc:hover { transform: translateY(-8px) scale(1.12); filter: drop-shadow(0 0 10px #ff3a2a); }
+.unBanSep { text-align: center; color: #ffb0a4; font-size: 12px; margin: 10px 0 4px; letter-spacing: 1px; }
+.unBan { width: 150px; }
+.xcard { width: var(--w); height: calc(var(--w) * 1.5); flex: none; } .xcard .uc { width: var(--w) !important; height: calc(var(--w) * 1.5) !important; position: static; }
+.unBan .it { min-width: 0; }
