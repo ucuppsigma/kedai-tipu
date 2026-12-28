@@ -110,10 +110,10 @@ module.exports = function init({ io, clamp, setTimer, clearTimer, byId, sync }) 
   // BAN: kartu dilarang untuk semua pemain (kecuali yang kebal lewat Imun saat kartu BAN keluar, dan pemain Last Chance)
   function banHit(r, pid, f) {
     const U = r.u; if (!U.bans || !U.bans.length || lcOn(r, pid)) return false;
-    return U.bans.some((b) => !b.ex.includes(pid) && (b.kind === 'val' ? f.c !== 'W' && f.v === b.v : f.c === b.c));
+    return U.bans.some((b) => !b.ex.includes(pid) && (b.kind === 'val' ? f.c !== 'W' && f.c === b.cc && f.v === b.v : f.c === b.c));
   }
   // kartu yang dilarang oleh BAN mana pun (dipakai agar kartu terlarang tidak muncul lagi dari deck/Bomb)
-  const banAny = (r, f) => !!(r.u.bans && r.u.bans.some((b) => (b.kind === 'val' ? f.c !== 'W' && f.v === b.v : f.c === b.c)));
+  const banAny = (r, f) => !!(r.u.bans && r.u.bans.some((b) => (b.kind === 'val' ? f.c !== 'W' && f.c === b.cc && f.v === b.v : f.c === b.c)));
   // warna yang boleh dipilih pemain (warna yang kena BAN disembunyikan)
   const colorsFor = (r, pid) => { const all = pal(r.u); const ok = all.filter((c) => !banHit(r, pid, { c, v: '' })); return ok.length ? ok : all; };
   const rndColor = (r, pid) => { const o = colorsFor(r, pid); return o[crypto.randomInt(o.length)]; };
@@ -141,7 +141,7 @@ module.exports = function init({ io, clamp, setTimer, clearTimer, byId, sync }) 
 
   function awaitView(U) {
     const a = U.await; if (!a) return null;
-    return { type: a.type, pid: a.pid, stage: a.stage || null, by: a.by || null, target: a.target || null, opts: a.stage === 'guess' ? a.opts : null, kind: a.kind || null, cc: a.cc || null, vals: a.type === 'ban' && a.kind === 'val' ? BANVALS.filter((v) => !(U.bans || []).some((b) => b.kind === 'val' && b.v === v)) : null, cols: a.type === 'ban' && a.kind === 'col' ? LIGHT.filter((c) => !(U.bans || []).some((b) => b.kind === 'col' && b.c === c)) : null };
+    return { type: a.type, pid: a.pid, stage: a.stage || null, by: a.by || null, target: a.target || null, opts: a.stage === 'guess' ? a.opts : null, kind: a.kind || null, n: a.n || null, cc: a.cc || null, vals: a.type === 'ban' && a.kind === 'val' ? BANVALS.filter((v) => !(U.bans || []).some((b) => b.kind === 'val' && b.v === v && b.cc === a.cc)) : null, cols: a.type === 'ban' && a.kind === 'col' ? LIGHT.filter((c) => !(U.bans || []).some((b) => b.kind === 'col' && b.c === c)) : null };
   }
   function view(r, me) {
     const base = {
@@ -423,19 +423,43 @@ module.exports = function init({ io, clamp, setTimer, clearTimer, byId, sync }) 
     if (!a || a.type !== 'chal' || a.stage !== 'guess' || a.pid !== p.id) return;
     if (!(i >= 0 && i < a.opts.length)) return err(p, 'Pilihan tidak valid.');
     const ok = i === a.ans; const by = byId(r, a.by); const tgt = p;
-    const ben = ok ? tgt : by; const h = U.hands[ben.id];
+    if (ok) { // tebakan benar: penebak memilih kartu dari tangannya untuk DIHIBAHKAN ke penantang
+      const n = discardN(U.hands[tgt.id].length);
+      U.await = { type: 'chal', stage: 'give', pid: tgt.id, by: by.id, target: tgt.id, opts: a.opts, ans: a.ans, n };
+      fx(r, 'chalres', { by: by.id, target: tgt.id, ok: true, ben: tgt.id, n, give: true, opts: a.opts, pick: i, ans: a.ans });
+      say(r, `${tgt.name} menebak BENAR! Pilih ${n} kartu untuk dihibahkan ke ${by.name}.`);
+      setTimer(r, r.settings.turnTime, () => auto(r)); return sync(r);
+    }
+    const ben = by; const h = U.hands[ben.id];
     const n = discardN(h.length);
     for (let k = 0; k < n; k++) h.splice(crypto.randomInt(h.length), 1);
     U.await = null; clearUno(r);
     fx(r, 'chalres', { by: by.id, target: tgt.id, ok, ben: ben.id, n, opts: a.opts, pick: i, ans: a.ans });
-    say(r, `${tgt.name} menebak ${ok ? 'BENAR' : 'SALAH'}! ${ben.name} membuang ${n} kartu.`);
+    say(r, `${tgt.name} menebak SALAH! ${ben.name} membuang ${n} kartu.`);
     if (n && lcOn(r, ben.id) && lcAdd(r, ben.id, n)) return;
     if (!h.length) { markWin(r, ben.id); if (alive(r).length <= 1) return endGame(r); }
     advance(r, step(r, idxOf(r, a.by), 1));
   }
+  function chalGive(r, p, ids) {
+    const U = r.u; const a = U.await;
+    if (!a || a.type !== 'chal' || a.stage !== 'give' || a.pid !== p.id) return;
+    const h = U.hands[p.id]; const set = [...new Set(Array.isArray(ids) ? ids : [])];
+    if (set.length !== a.n || set.some((id) => !h.find((x) => x.id === id))) return err(p, `Pilih tepat ${a.n} kartu.`);
+    const by = byId(r, a.by);
+    const moved = h.filter((x) => set.includes(x.id)); U.hands[p.id] = h.filter((x) => !set.includes(x.id));
+    for (const x of moved) U.hands[by.id].push(x);
+    U.await = null; clearUno(r);
+    fx(r, 'chalgive', { from: p.id, to: by.id, n: a.n });
+    say(r, `${p.name} menghibahkan ${a.n} kartu ke ${by.name}.`);
+    if (lcOn(r, p.id) && lcAdd(r, p.id, a.n)) return;
+    if (!U.hands[p.id].length) { markWin(r, p.id); if (alive(r).length <= 1) return endGame(r); }
+    if (checkMercy(r, by.id) && r.phase !== 'play') return;
+    if (r.phase === 'play') advance(r, step(r, idxOf(r, a.by), 1));
+  }
   function chalAuto(r) {
     const U = r.u; const a = U.await; if (!a) return;
     if (a.stage === 'pick') { const h = U.hands[a.pid]; if (!h.length) { U.await = null; return advance(r, step(r, idxOf(r, a.pid), 1)); } return chalPick(r, byId(r, a.pid), h[crypto.randomInt(h.length)].id); }
+    if (a.stage === 'give') { const h = U.hands[a.pid].map((x) => x.id); for (let k = h.length - 1; k > 0; k--) { const j = crypto.randomInt(k + 1); [h[k], h[j]] = [h[j], h[k]]; } return chalGive(r, byId(r, a.pid), h.slice(0, a.n)); }
     chalGuess(r, byId(r, a.pid), crypto.randomInt(a.opts.length));
   }
   // dipanggil setelah kartu keluar. true = alur giliran sudah ditangani di sini
@@ -476,7 +500,7 @@ module.exports = function init({ io, clamp, setTimer, clearTimer, byId, sync }) 
       case 'BN': case 'BW': {
         if (!U.hands[p.id].length) return false; // kartu terakhir: langsung menang, tanpa efek
         const kind = last.v === 'BN' ? 'val' : 'col';
-        const free = kind === 'val' ? BANVALS.some((v) => !U.bans.some((b) => b.kind === 'val' && b.v === v)) : LIGHT.some((c) => !U.bans.some((b) => b.kind === 'col' && b.c === c));
+        const free = kind === 'val' ? BANVALS.some((v) => !U.bans.some((b) => b.kind === 'val' && b.v === v && b.cc === last.c)) : LIGHT.some((c) => !U.bans.some((b) => b.kind === 'col' && b.c === c));
         if (!free) return false;
         U.await = { type: 'ban', kind, pid: p.id, cc: last.c === 'W' ? null : last.c };
         fx(r, 'banpick', { pid: p.id, kind }); say(r, `${p.name} mengeluarkan BAN CARD! Memilih ${kind === 'val' ? 'angka/simbol' : 'warna'} yang dilarang…`);
@@ -500,7 +524,7 @@ module.exports = function init({ io, clamp, setTimer, clearTimer, byId, sync }) 
     if (!a || a.type !== 'ban' || a.pid !== p.id) return err(p, 'Tidak ada BAN yang perlu dipilih.');
     if (a.kind === 'val') {
       if (!BANVALS.includes(pick)) return err(p, 'Pilihan tidak valid.');
-      if (U.bans.some((b) => b.kind === 'val' && b.v === pick)) return err(p, 'Itu sudah dilarang.');
+      if (U.bans.some((b) => b.kind === 'val' && b.v === pick && b.cc === a.cc)) return err(p, 'Itu sudah dilarang.');
     } else {
       if (!LIGHT.includes(pick)) return err(p, 'Pilih satu warna.');
       if (U.bans.some((b) => b.kind === 'col' && b.c === pick)) return err(p, 'Warna itu sudah dilarang.');
@@ -519,7 +543,7 @@ module.exports = function init({ io, clamp, setTimer, clearTimer, byId, sync }) 
   }
   function banAuto(r) {
     const U = r.u; const a = U.await; const p = byId(r, a.pid);
-    const opts = a.kind === 'val' ? BANVALS.filter((v) => !U.bans.some((b) => b.kind === 'val' && b.v === v)) : LIGHT.filter((c) => !U.bans.some((b) => b.kind === 'col' && b.c === c));
+    const opts = a.kind === 'val' ? BANVALS.filter((v) => !U.bans.some((b) => b.kind === 'val' && b.v === v && b.cc === a.cc)) : LIGHT.filter((c) => !U.bans.some((b) => b.kind === 'col' && b.c === c));
     banResolve(r, p, opts[crypto.randomInt(opts.length)]);
   }
   // BAN BREAK: seluruh kartu di tangan kena BAN -> boleh membuang satu kartu per giliran (tanpa efek)
@@ -798,6 +822,7 @@ module.exports = function init({ io, clamp, setTimer, clearTimer, byId, sync }) 
     if (d.a === 'ban') return banResolve(r, p, d.pick);
     if (d.a === 'banbreak') return banBreak(r, p, d);
     if (d.a === 'chalpick') return chalPick(r, p, d.id);
+    if (d.a === 'chalgive') return chalGive(r, p, d.ids);
     if (d.a === 'chalguess') return chalGuess(r, p, +d.i);
   }
   function remove(r, p) {
