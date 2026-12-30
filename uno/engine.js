@@ -613,7 +613,7 @@ module.exports = function init({ io, clamp, setTimer, clearTimer, byId, sync }) 
     say(r, `${p.name} memainkan ${cards.length} kartu.`);
 
     // buang semua: kartu sewarna ikut dibuang
-    if (last.v === 'DA') {
+    if (last.v === 'DA' && !lcOn(r, p.id)) { // Last Chance: Buang Semua tidak berfungsi
       const same = U.hands[p.id].filter((x) => x[U.side].c === last.c);
       if (same.length) { U.hands[p.id] = U.hands[p.id].filter((x) => x[U.side].c !== last.c); for (const x of same) U.pile.splice(U.pile.length - 1, 0, x); fx(r, 'discall', { pid: p.id, n: same.length }); say(r, `Buang Semua! ${same.length} kartu ikut dibuang.`); }
     }
