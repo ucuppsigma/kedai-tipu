@@ -65,7 +65,7 @@ document.querySelectorAll('.leave').forEach((b) => {
 });
 
 function show(id) {
-  if (id === 'home') document.body.classList.remove('un-mode', 'sub-mode');
+  if (id === 'home') document.body.classList.remove('un-mode', 'sub-mode', 'kc-mode');
   document.querySelectorAll('.screen').forEach((s) => { s.hidden = s.id !== id; });
   if (id !== 'sub') $('#sbOverlay').hidden = true;
 }
@@ -418,6 +418,15 @@ socket.on('state', (s) => {
   if (s.phase !== 'over') winSeen = false;
   document.body.classList.toggle('sub-mode', s.game === 'sub');
   document.body.classList.toggle('un-mode', s.game === 'uno');
+  document.body.classList.toggle('kc-mode', s.game === 'kecil');
+  if (s.game === 'kecil') {
+    hideStory();
+    deadline = s.msLeft ? Date.now() + s.msLeft : 0;
+    $('#skills').hidden = true; $('#extras').hidden = true; $('#overlay').hidden = true;
+    show('kc');
+    renderKc();
+    return;
+  }
   if (s.game === 'uno') {
     hideStory();
     deadline = s.msLeft ? Date.now() + s.msLeft : 0;
@@ -461,6 +470,7 @@ socket.on('state', (s) => {
 });
 // suara dor/klik diputar bersamaan dengan animasi pistol
 socket.on('fx', (e) => {
+  if (e.type.startsWith('kc.')) return kcFx(e);
   if (e.type.startsWith('un.')) return unFx(e);
   if (e.type.startsWith('sub')) return subFx(e);
   if (e.type === 'skill') return skillEffect(e);
@@ -469,7 +479,7 @@ socket.on('fx', (e) => {
   if (['bjdeal', 'bjdraw', 'bjflip'].includes(e.type)) return tone('card');
   if (e.type !== 'bang' && e.type !== 'click') tone(e.type);
 });
-window.addEventListener('resize', () => state && state.phase !== 'lobby' && renderGame());
+window.addEventListener('resize', () => state && state.phase !== 'lobby' && (!state.game || state.game === 'kedai') && renderGame());
 setInterval(() => {
   const left = deadline ? Math.ceil((deadline - Date.now()) / 1000) : 0;
   $('#timer').textContent = state?.phase === 'play' && left > 0 ? `⏱ ${left}` : '';
@@ -718,5 +728,5 @@ function bossFlash(result) {
   setTimeout(() => el.remove(), 2800);
 }
 
-$('#homeHelp').onclick = () => showHelp(document.querySelector('input[name=mode]:checked').value === 'ilegal' ? 'kedai' : ({ standar: 'kedai', sub: 'sub', uno: 'uno' })[document.querySelector('input[name=mode]:checked').value] || 'kedai');
+$('#homeHelp').onclick = () => showHelp(document.querySelector('input[name=mode]:checked').value === 'ilegal' ? 'kedai' : ({ standar: 'kedai', sub: 'sub', uno: 'uno', kecil: 'kecil' })[document.querySelector('input[name=mode]:checked').value] || 'kedai');
 $('#lobbyHelp').onclick = () => showHelp(helpFor());

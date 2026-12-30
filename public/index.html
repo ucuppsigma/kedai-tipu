@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Kedai Tipu</title>
-<link rel="stylesheet" href="style.css?v=il11">
-<link rel="stylesheet" href="sub.css?v=il11">
-<link rel="stylesheet" href="uno.css?v=il11">
-<link rel="stylesheet" href="skins.css?v=il11">
+<link rel="stylesheet" href="style.css?v=il12">
+<link rel="stylesheet" href="sub.css?v=il12">
+<link rel="stylesheet" href="uno.css?v=il12">
+<link rel="stylesheet" href="kecil.css?v=il12">
+<link rel="stylesheet" href="skins.css?v=il12">
 </head>
 <body>
 <div id="bar">
@@ -33,6 +34,7 @@
       <label class="mode ilegal"><input type="radio" name="mode" value="ilegal"><b>Ilegal</b><small>Ada skill rahasia. Curang itu sah.</small></label>
       <label class="mode subm"><input type="radio" name="mode" value="sub"><b>Sabotase Kapal Selam</b><small>Kru melawan penyabot. Perbaiki 5 sistem sebelum daya habis.</small></label>
       <label class="mode unom"><input type="radio" name="mode" value="uno"><b>UNO</b><small>Kartu klasik 2-10 pemain. Mode Classic, Flip, No Mercy, atau Mix. Tumpuk kartu sebanyak mungkin.</small></label>
+      <label class="mode kcm"><input type="radio" name="mode" value="kecil"><b>Si Kecil AwAw</b><small>Detektif pembunuhan 4-10 pemain. Forensic memberi petunjuk, Murderer menyamar. Temukan pelaku, alat, dan barang buktinya.</small></label>
     </div>
     <button id="homeHelp" class="helpbtn">❓ Cara main &amp; tujuan tiap game</button>
     <button id="create" class="primary">Buat room</button>
@@ -193,17 +195,25 @@
   <div id="unGame" hidden></div>
   <button class="leave" id="wlLeaveHidden" hidden>Keluar</button>
 </section>
-<script src="/socket.io/socket.io.js?v=il11"></script>
-<script src="art.js?v=il11"></script>
-<script src="client.js?v=il11"></script>
-<script src="sub.js?v=il11"></script>
-<script src="tasks.js?v=il11"></script>
-<script src="scenes/meta.js?v=il11"></script>
-<script src="scene.js?v=il11"></script>
-<script src="fun.js?v=il11"></script>
-<script src="skins.js?v=il11"></script>
-<script src="help.js?v=il11"></script>
-<script src="uno.js?v=il11"></script>
-<script src="lcsolve.js?v=il11"></script><script src="uno_il.js?v=il11"></script>
+
+<section id="kc" class="screen" hidden>
+  <div id="kcLobby" hidden></div>
+  <div id="kcGame" hidden></div>
+  <button class="leave" id="kcLeaveHidden" hidden>Keluar</button>
+</section>
+<script src="/socket.io/socket.io.js?v=il12"></script>
+<script src="art.js?v=il12"></script>
+<script src="client.js?v=il12"></script>
+<script src="sub.js?v=il12"></script>
+<script src="tasks.js?v=il12"></script>
+<script src="scenes/meta.js?v=il12"></script>
+<script src="scene.js?v=il12"></script>
+<script src="fun.js?v=il12"></script>
+<script src="skins.js?v=il12"></script>
+<script src="help.js?v=il12"></script>
+<script src="uno.js?v=il12"></script>
+<script src="lcsolve.js?v=il12"></script><script src="uno_il.js?v=il12"></script>
+<script src="kdata.js?v=il12"></script>
+<script src="kecil.js?v=il12"></script>
 </body>
 </html>
