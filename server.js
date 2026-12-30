@@ -107,6 +107,7 @@ function view(r, me) {
 }
 function viewBase(r, me) {
   if (r.game === 'sub') return subGame.view(r, me);
+  if (r.game === 'kecil') return kc.view(r, me);
   if (r.game === 'uno') return uno.view(r, me);
   return {
     code: r.code,
@@ -627,6 +628,14 @@ function removePlayer(r, p) {
     } else sync(r);
     return;
   }
+  if (r.game === 'kecil' && (inGame || r.phase === 'over')) {
+    kc.remove(r, p);
+    if (!r.players.some((q) => !q.gone)) {
+      clearTimer(r);
+      rooms.delete(r.code);
+    } else sync(r);
+    return;
+  }
   if (inGame && r.game === 'sub') {
     subGame.remove(r, p);
     if (!r.players.some((q) => !q.gone)) {
@@ -664,6 +673,7 @@ function removePlayer(r, p) {
 
 const subGame = require('./sub')({ io, shuffle, clamp, setTimer, clearTimer, byId, nextAfter, sync });
 const uno = require('./uno/engine')({ io, shuffle, clamp, setTimer, clearTimer, byId, sync });
+const kc = require('./kecil')({ io, shuffle, clamp, setTimer, clearTimer, byId, sync });
 
 // ---------- koneksi ----------
 io.on('connection', (socket) => {
@@ -700,6 +710,10 @@ io.on('connection', (socket) => {
     if (d?.mode === 'sub') {
       r.game = 'sub';
       r.settings = { ...subGame.DEFAULTS };
+    }
+    if (d?.mode === 'kecil') {
+      r.game = 'kecil';
+      r.settings = { ...kc.DEFAULTS };
     }
     if (d?.mode === 'uno') {
       r.game = 'uno';
@@ -755,6 +769,10 @@ io.on('connection', (socket) => {
       subGame.settings(room, d);
       return sync(room);
     }
+    if (room.game === 'kecil') {
+      kc.settings(room, d);
+      return sync(room);
+    }
     if (room.game === 'uno') {
       uno.settings(room, d);
       return sync(room);
@@ -788,6 +806,11 @@ io.on('connection', (socket) => {
       if (room.players.length >= subGame.MIN_PLAYERS) subGame.start(room);
       return;
     }
+    if (room.game === 'kecil') {
+      if (kc.canStart(room)) kc.start(room);
+      else socket.emit('kerr', `Butuh minimal ${kc.MIN_PLAYERS} pemain.`);
+      return;
+    }
     if (room.game === 'uno') {
       if (!uno.start(room)) socket.emit('uerr', 'Butuh minimal 2 pemain.');
       return;
@@ -807,6 +830,7 @@ io.on('connection', (socket) => {
   });
   on('sub', (d) => room.game === 'sub' && subGame.act(room, me, d));
   on('u', (d) => room.game === 'uno' && uno.act(room, me, d));
+  on('k', (d) => room.game === 'kecil' && kc.act(room, me, d));
   on('shuffle', () => room.shufflerId === me.id && deal(room));
   on('play', (d) => play(room, me, d?.ids));
   on('skill', (d) => useSkill(room, me, d));
@@ -825,6 +849,10 @@ io.on('connection', (socket) => {
     room.players = room.players.filter((p) => !p.gone);
     if (room.game === 'uno') {
       uno.reset(room);
+      return sync(room);
+    }
+    if (room.game === 'kecil') {
+      kc.reset(room);
       return sync(room);
     }
     for (const p of room.players) Object.assign(p, { alive: true, hand: [], shots: 0, skills: [], extras: [], curse: false, shield: false });
@@ -848,7 +876,7 @@ io.on('connection', (socket) => {
     p.connected = false;
     p.socketId = null;
     if (r.phase === 'lobby') p.dropTimer = setTimeout(() => removePlayer(r, p), 30000);
-    if (r.game === 'uno' && r.hostId === p.id && r.phase !== 'lobby') {
+    if ((r.game === 'uno' || r.game === 'kecil') && r.hostId === p.id && r.phase !== 'lobby') {
       const nh = r.players.find((q) => !q.gone && q.connected);
       if (nh) r.hostId = nh.id;
     }
